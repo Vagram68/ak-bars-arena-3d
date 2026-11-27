@@ -151,7 +151,7 @@ dialog li button {padding:4px 7px}
   #panel[data-mode="seat"] {max-width:calc(100% - 140px);left:17px;transform:none}
   #panel[data-mode="seat"] .summary {padding-right:3px}
 }
-@media(max-width:580px) {
+@media(max-width:580px), (max-width:950px) and (max-height:500px) {
   .bar {min-height:55px;padding:0 13px;grid-template-columns:1fr auto;gap:8px}
   h1 {display:none}.brand strong{font-size:11px}.mark{width:27px;height:32px}
   .scene {height:calc(100dvh - 99px);min-height:450px}
@@ -173,7 +173,7 @@ dialog li button {padding:4px 7px}
 }
 
 .mobile-sector-picker {display:none}
-@media(max-width:580px) {
+@media(max-width:580px), (max-width:950px) and (max-height:500px) {
   .layout[data-mode="overview"] .scene {
     height:calc(100dvh - 290px);min-height:290px;
   }
@@ -210,14 +210,14 @@ dialog li button {padding:4px 7px}
   #panel[data-mode="seat"] #price {font-size:21px}
   #panel[data-mode="seat"] #selection {white-space:normal;max-width:135px;font-size:12px}
 }
-@media(max-width:580px) {
+@media(max-width:580px), (max-width:950px) and (max-height:500px) {
   .layout[data-mode="seat"] .view-controls {bottom:124px}
   .layout[data-mode="seat"] .scene-guide {display:none}
   #panel[data-mode="seat"] #order:disabled {display:none}
 }
 
 /* On phones, selection tools occupy their own space below the 3D viewport. */
-@media(max-width:580px) {
+@media(max-width:580px), (max-width:950px) and (max-height:500px) {
   .layout[data-mode="section"] .scene {
     height:clamp(250px,42svh,380px);min-height:250px;
   }
@@ -261,6 +261,82 @@ dialog li button {padding:4px 7px}
   background:var(--red);border-color:#f0687d;color:#fff;
 }
 
+
+.mobile-all-sectors,.mobile-row-picker,.seat-price {display:none}
+.row button .seat-number {color:inherit;font:inherit}
+.seat-status {font-size:12px;color:var(--muted);margin:10px 0 8px}
+@media(max-width:580px), (max-width:950px) and (max-height:500px) {
+  .bar {padding-top:env(safe-area-inset-top)}
+  .layout[data-mode="overview"] .scene {height:clamp(280px,46svh,410px);min-height:280px}
+  #panel[data-mode="overview"] {padding:16px 16px max(16px,env(safe-area-inset-bottom))}
+  .mobile-sector-picker>p {margin-bottom:12px}
+  .mobile-all-sectors {display:grid;gap:5px;font-size:12px;color:var(--muted);margin-bottom:12px}
+  .mobile-all-sectors select {width:100%;height:46px;font-size:16px;padding:0 12px;background:#1e342a}
+  .mobile-sector-list {grid-template-rows:62px;grid-auto-columns:108px;gap:8px;padding-bottom:10px}
+  .mobile-sector {min-height:60px;padding:10px}
+  .mobile-sector-list:focus-within {scroll-behavior:smooth}
+  .arena-zones summary {min-height:44px;display:flex;align-items:center}
+  #panel[data-mode="overview"][data-has-order="true"] .order {display:flex;margin-top:12px}
+  #panel[data-mode="overview"] .actions,#panel[data-mode="overview"] #order {width:100%}
+  .layout[data-mode="section"] .scene {height:clamp(230px,37svh,340px);min-height:230px}
+  #panel[data-mode="section"] {padding:16px 13px max(16px,env(safe-area-inset-bottom))}
+  #panel[data-mode="section"] #seat-options>summary {display:none}
+  #panel[data-mode="section"] .chooser h2 {font-size:21px;margin-bottom:12px}
+  #panel[data-mode="section"] .controls select {height:44px;font-size:16px}
+  .mobile-row-picker {display:grid;grid-template-columns:30px repeat(5,minmax(0,1fr));gap:6px;align-items:center;margin:14px 0 0}
+  .mobile-row-picker>span {font-size:12px;color:var(--muted)}
+  .mobile-row-picker button {min-height:44px;padding:0;font-size:15px}
+  .mobile-row-picker button[aria-pressed="true"] {background:#d7e5dc;color:#10291c;border-color:#d7e5dc}
+  .layout[data-mode="section"] .seats {margin-top:0}
+  .layout[data-mode="section"] .row {display:none}
+  .layout[data-mode="section"] .row[data-mobile-active="true"] {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+  .layout[data-mode="section"] .row>span {display:none}
+  .layout[data-mode="section"] .row button {height:54px;display:grid;align-content:center;gap:2px;font-size:16px;border-radius:7px}
+  .row button .seat-price {display:block;color:inherit;font-size:10px;white-space:nowrap;font-weight:500}
+  #panel[data-mode="section"] .legend {font-size:11px;line-height:1.5;margin-top:10px}
+  .layout[data-mode="seat"] {display:flex;flex-direction:column;height:calc(100svh - 100px);min-height:380px}
+  .layout[data-mode="seat"] .scene {height:auto;min-height:260px;flex:1}
+  #panel[data-mode="seat"] {flex:none;padding:12px 13px max(12px,env(safe-area-inset-bottom))}
+  #panel[data-mode="seat"][data-in-order="true"] #add {display:none}
+  #panel[data-mode="seat"][data-in-order="true"] #order {background:var(--red);border-color:#f0687d66}
+  .actions button {min-height:46px;font-size:12px;padding:10px 12px}
+  .view-controls button {min-height:44px;min-width:44px}
+  .view-controls {gap:6px}
+  .scene-nav {top:12px;left:12px}
+  #go-back {min-height:44px;padding:9px 12px}
+  .scene-guide {font-size:11px}
+  .layout[data-mode="section"] .scene-guide {display:none}
+  dialog {padding:20px;max-height:calc(100svh - 32px);overflow-y:auto}
+  dialog .actions {display:grid;gap:9px;grid-template-columns:1fr}
+  dialog .actions button,dialog .actions form {width:100%}
+  dialog .actions button {min-height:46px;font-size:13px}
+  dialog li {align-items:flex-start;gap:12px}
+  dialog li button {min-height:44px;flex:none;padding:8px 12px}
+  dialog .summary {font-size:16px;padding:14px 0}
+  footer {font-size:10px;line-height:1.45;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+}
+@media(min-width:581px) and (max-width:950px) and (max-height:500px) {
+  .layout {display:grid;grid-template-columns:55% minmax(0,1fr);align-items:start}
+  .layout .scene,.layout[data-mode="overview"] .scene,.layout[data-mode="section"] .scene,.layout[data-mode="seat"] .scene {
+    position:sticky;top:0;height:calc(100svh - 56px);min-height:260px;
+  }
+  .layout[data-mode="seat"] {display:grid;height:auto;min-height:0}
+  #panel[data-mode] {min-width:0;align-self:stretch;border-top:0;border-left:1px solid var(--line)}
+  #panel[data-mode="seat"] .order {flex-direction:column;align-items:stretch;padding-top:30px}
+  #panel[data-mode="seat"] .summary {flex:0 0 auto}
+  #panel[data-mode="seat"] .actions {display:grid;width:100%;margin-top:16px}
+  .arena-zones {margin-top:0}
+}
+
+.seat-status,#reset-budget {display:none}
+@media(max-width:580px), (max-width:950px) and (max-height:500px) {
+  .seat-status {display:block}
+  #reset-budget {display:block;min-height:46px;padding:10px 14px;background:#205a3b;border-color:#477c5d}
+  #panel[data-empty-seats="true"] .mobile-row-picker,
+  #panel[data-empty-seats="true"] .seats,#panel[data-empty-seats="true"] .legend {display:none}
+  #panel[data-empty-seats="true"] .seat-status {font-size:14px;line-height:1.6;margin:16px 0 12px}
+}
+
 </style>
 </head>
 <body>
@@ -282,12 +358,16 @@ dialog li button {padding:4px 7px}
 <aside id="panel">
 <section class="mobile-sector-picker" aria-label="Выбор сектора">
 <h2>Выберите сектор</h2><p>Посмотрите вид с места перед покупкой</p>
-<div id="mobile-sector-list" class="mobile-sector-list"></div>
+<label class="mobile-all-sectors">Все 20 секторов<select id="mobile-sector" aria-label="Перейти к сектору"></select></label>
+<div id="mobile-sector-list" class="mobile-sector-list" aria-label="Секторы и цены"></div>
 <details class="arena-zones"><summary>Зоны арены</summary><p>VIP-ложа · Бизнес-ложа · Кафе · Скамейки запасных · Выходы игроков · Судьи · Пресса · Комментаторские кабины</p></details>
 </section>
 <details id="seat-options"><summary id="seat-options-label">Секторы и цены</summary><div class="chooser">
 <h2 id="sector-title" hidden>Выберите сектор</h2>
 <div class="controls"><label>Сектор<select id="sector"></select></label><label>Бюджет<select id="budget"><option value="3300">Любой</option><option value="1600">До 1 600 ₽</option><option value="2200">До 2 200 ₽</option><option value="2800">До 2 800 ₽</option></select></label></div>
+<div class="mobile-row-picker" id="mobile-row-picker" role="group" aria-label="Выбор ряда"></div>
+<p id="seat-status" class="seat-status" aria-live="polite" hidden></p>
+<button id="reset-budget" type="button" hidden>Показать все цены</button>
 <div class="seats" id="seats" aria-label="Ряды и места"></div>
 <p class="legend" id="legend" hidden>Зелёные кресла — доступны. Тёмные — недоступны или вне бюджета. Слева — номера рядов.</p></div></details>
 <div class="order"><div class="summary" aria-live="polite"><span id="selection">Место не выбрано</span><strong id="price"></strong></div>
@@ -322,7 +402,8 @@ const arena = Array.from({length:20}, (_, i) => {
   });
   return {number,angle,seats};
 });
-let selectedSector, selectedSeat, mode = 'overview', visual = null;
+let selectedSector, selectedSeat, mobileRow=3, mode = 'overview', visual = null;
+const mobileLayout=matchMedia('(max-width:580px), (max-width:950px) and (max-height:500px)');
 const order = new Map();
 const sectorSelect = $('sector');
 sectorSelect.add(new Option('Выбрать', ''));
@@ -335,6 +416,10 @@ const buttons = arena.map(sector => {
   $('fallback').append(button);
   return button;
 });
+const mobileSectorSelect=$('mobile-sector');
+mobileSectorSelect.add(new Option('Выберите сектор',''));
+for(const sector of arena) mobileSectorSelect.add(new Option('Сектор '+sector.number,sector.number));
+mobileSectorSelect.onchange=()=>chooseSector(arena[Number(mobileSectorSelect.value)-1],true);
 const mobileSectorButtons=arena.map(sector=>{
   const button=document.createElement('button');
   button.className='mobile-sector';
@@ -355,6 +440,31 @@ function update() {
   const selected = order.has(selectedSeat?.id);
   $('sector-title').textContent = selectedSector ? 'Сектор ' + selectedSector.number : 'Выберите сектор';
   sectorSelect.value = selectedSector?.number ?? '';
+  mobileSectorSelect.value=selectedSector?.number ?? '';
+  $('panel').dataset.hasOrder=String(Boolean(order.size));
+  $('panel').dataset.inOrder=String(selected);
+  const noSeats=Boolean(selectedSector && !selectedSector.seats.some(eligible));
+  $('panel').dataset.emptySeats=String(noSeats);
+  $('reset-budget').hidden=mode!=='section' || !noSeats;
+  $('legend').textContent=mobileLayout.matches ? 'Зелёные — доступны. Тёмные — недоступны или вне бюджета.' : 'Слева номера рядов. Зелёные — доступны, тёмные — недоступны или вне бюджета.';
+  $('mobile-row-picker').replaceChildren();
+  if(selectedSector) {
+    if(!selectedSector.seats.some(seat=>seat.row===mobileRow && eligible(seat)))
+      mobileRow=selectedSector.seats.find(eligible)?.row ?? mobileRow;
+    const label=document.createElement('span');label.textContent='Ряд';$('mobile-row-picker').append(label);
+    for(let row=3;row<=7;row++) {
+      const button=document.createElement('button');button.type='button';button.textContent=row;
+      button.setAttribute('aria-label','Выбрать ряд '+row);
+      button.setAttribute('aria-pressed',String(row===mobileRow));
+      button.disabled=!selectedSector.seats.some(seat=>seat.row===row && eligible(seat));
+      button.onclick=()=>{mobileRow=row;visual?.setSeatHover();update();
+        $('mobile-row-picker').querySelector('button[aria-pressed="true"]')?.focus({preventScroll:true});};
+      $('mobile-row-picker').append(button);
+    }
+    const available=selectedSector.seats.filter(seat=>seat.row===mobileRow && eligible(seat)).length;
+    $('seat-status').textContent=available ? 'Ряд '+mobileRow+' · выберите место, чтобы увидеть обзор' : 'В этом бюджете мест нет. Измените бюджет или сектор.';
+  }
+  $('seat-status').hidden=mode!=='section';
   buttons.forEach((button,i) => {
     button.classList.toggle('active', selectedSector === arena[i]);
     button.classList.toggle('dim', !arena[i].seats.some(eligible));
@@ -365,20 +475,24 @@ function update() {
   if (selectedSector) for (let row = 3; row <= 7; row++) {
     const line = document.createElement('div');
     line.className = 'row';
+    line.dataset.mobileActive=String(row===mobileRow);
     const label = document.createElement('span');
     label.textContent = row;
     line.append(label);
     for (const seat of selectedSector.seats.filter(item => item.row === row)) {
       const button = document.createElement('button');
       button.dataset.seat = seat.id;
-      button.textContent = seat.place;
+      const number=document.createElement('span');number.className='seat-number';number.textContent=seat.place;
+      const price=document.createElement('span');price.className='seat-price';price.textContent=eligible(seat)?rub(seat.price):'Недоступно';
+      button.append(number,price);
       button.disabled = !eligible(seat);
       button.title = button.disabled ? 'Недоступно' : rub(seat.price);
       button.setAttribute('aria-label', `Ряд ${row}, место ${seat.place}`);
+      button.setAttribute('aria-description', eligible(seat)?'Цена '+rub(seat.price):'Недоступно');
       button.setAttribute('aria-pressed', String(seat === selectedSeat));
       button.classList.toggle('in-order', order.has(seat.id));
       button.onclick = () => chooseSeat(seat);
-      button.onpointerenter = () => visual?.setSeatHover(seat);
+      button.onpointerenter = event => {if(event?.pointerType!=='touch') visual?.setSeatHover(seat);};
       button.onpointerleave = () => visual?.setSeatHover();
       line.append(button);
     }
@@ -387,6 +501,7 @@ function update() {
   $('layout').dataset.mode = mode;
   $('panel').dataset.mode = mode;
   $('seat-options').hidden = mode === 'seat';
+  if(mode==='section' && mobileLayout.matches) $('seat-options').open=true;
   $('seat-options-label').textContent = mode === 'section' ? 'Ряды и места' : 'Секторы и цены';
   $('sector-title').hidden = mode !== 'section';
   $('view-step').textContent = mode === 'overview' ? 'Вся арена' : mode === 'section' ? 'Сектор '+selectedSector.number : 'Вид с места';
@@ -405,7 +520,7 @@ function update() {
   $('order').textContent = order.size ? 'К заказу · ' + order.size : 'Заказ';
 }
 function chooseSector(sector, refocus) {
-  if (selectedSector !== sector) selectedSeat = undefined;
+  if (selectedSector !== sector) {selectedSeat=undefined;mobileRow=sector?.seats.find(eligible)?.row ?? 3;}
   selectedSector = sector;
   changeView(sector ? 'section' : 'overview');
   if (refocus) focusStep();
@@ -413,20 +528,22 @@ function chooseSector(sector, refocus) {
 function chooseSeat(seat) {
   if (!eligible(seat)) return;
   selectedSeat = seat;
+  mobileRow=seat.row;
   changeView('seat');
   focusStep();
 }
 function changeView(next) {
   if(next==='overview' || (next==='section' && mode!=='seat')) {
-    $('seat-options').open=!visual || (next==='section' && matchMedia('(max-width:580px)').matches);
+    $('seat-options').open=!visual || (next==='section' && mobileLayout.matches);
   }
   mode = next;
   $('scene-callout').hidden = true;
   visual?.move(mode,selectedSeat,selectedSector);
   update();
-  if(matchMedia('(max-width:580px)').matches) globalThis.scrollTo?.({top:0,behavior:'instant'});
+  if(mobileLayout.matches) globalThis.scrollTo?.({top:0,behavior:'instant'});
 }
 sectorSelect.onchange = () => chooseSector(arena[Number(sectorSelect.value)-1],false);
+$('reset-budget').onclick=()=>{$('budget').value='3300';visual?.refresh();update();};
 $('budget').onchange = () => {
   if (selectedSeat && !eligible(selectedSeat)) {
     selectedSeat = undefined;
@@ -473,11 +590,12 @@ document.addEventListener('keydown', event => {
 $('look-ice').onclick = () => { visual?.lookAtIce(); visual?.focus(); };
 $('zoom-out').onclick = () => visual?.seatZoom(-.18);
 $('zoom-in').onclick = () => visual?.seatZoom(.18);
+mobileLayout.addEventListener?.('change',()=>update());
 $('add').onclick = () => {
   if (!selectedSeat || !eligible(selectedSeat)) return;
   order.set(selectedSeat.id, selectedSeat);
   update();
-  $('order').focus();
+  $('order').focus({preventScroll:true});
 };
 function renderOrder() {
   $('items').replaceChildren();
