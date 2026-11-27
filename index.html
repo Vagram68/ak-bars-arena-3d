@@ -216,6 +216,51 @@ dialog li button {padding:4px 7px}
   #panel[data-mode="seat"] #order:disabled {display:none}
 }
 
+/* On phones, selection tools occupy their own space below the 3D viewport. */
+@media(max-width:580px) {
+  .layout[data-mode="section"] .scene {
+    height:clamp(250px,42svh,380px);min-height:250px;
+  }
+  #panel[data-mode="section"],#panel[data-mode="seat"] {
+    position:relative;inset:auto;transform:none;width:100%;max-width:none;
+    padding:12px 13px;background:#101c19;border-top:1px solid #ffffff20;
+  }
+  #panel[data-mode="section"] #seat-options summary {
+    margin:0 0 10px;width:100%;min-height:40px;
+  }
+  #panel[data-mode="section"] .chooser {
+    padding:0;border:0;border-radius:0;box-shadow:none;background:transparent;
+  }
+  #panel[data-mode="section"] .controls select {height:40px;font-size:14px}
+  .layout[data-mode="section"] .scene-guide {bottom:12px}
+  .layout[data-mode="section"] .scene-callout {display:none}
+  .layout[data-mode="seat"] .scene {
+    height:calc(100svh - 202px);min-height:320px;
+  }
+  .layout[data-mode="seat"] .view-controls {bottom:15px}
+  #panel[data-mode="seat"] .order {box-shadow:none;border:0;padding:0;gap:10px;flex-wrap:wrap}
+  #panel[data-mode="seat"] .summary {padding:0;flex:1 1 140px}
+  #panel[data-mode="seat"] #selection {max-width:none}
+  #panel[data-mode="seat"] .actions {flex:0 1 auto;flex-wrap:wrap}
+  #panel[data-mode="seat"] .actions button {white-space:normal;max-width:100%}
+  #go-back {min-height:40px}
+  #go-back kbd {display:none}
+  .view-controls button {min-height:40px;min-width:40px}
+}
+
+.layout[data-mode="section"] .row button:not(:disabled) {
+  background:#205a3b;border-color:#477c5d;color:#effff4;
+}
+.layout[data-mode="section"] .row button:disabled {
+  background:#151e1b;border-color:#ffffff12;color:#8a9690;opacity:.48;
+}
+.layout[data-mode="section"] .row button.seat-hover:not(:disabled) {
+  background:#327a50;border-color:#b4dec3;box-shadow:inset 0 0 0 1px #b4dec3;
+}
+.layout[data-mode="section"] .row button[aria-pressed="true"]:not(:disabled) {
+  background:var(--red);border-color:#f0687d;color:#fff;
+}
+
 </style>
 </head>
 <body>
@@ -244,7 +289,7 @@ dialog li button {padding:4px 7px}
 <h2 id="sector-title" hidden>Выберите сектор</h2>
 <div class="controls"><label>Сектор<select id="sector"></select></label><label>Бюджет<select id="budget"><option value="3300">Любой</option><option value="1600">До 1 600 ₽</option><option value="2200">До 2 200 ₽</option><option value="2800">До 2 800 ₽</option></select></label></div>
 <div class="seats" id="seats" aria-label="Ряды и места"></div>
-<p class="legend" id="legend" hidden>Слева номера рядов. Тусклые места недоступны или вне бюджета.</p></div></details>
+<p class="legend" id="legend" hidden>Зелёные кресла — доступны. Тёмные — недоступны или вне бюджета. Слева — номера рядов.</p></div></details>
 <div class="order"><div class="summary" aria-live="polite"><span id="selection">Место не выбрано</span><strong id="price"></strong></div>
 <div class="actions"><button class="primary" id="add" disabled>Добавить в заказ</button><button class="secondary" id="order" disabled>Заказ</button></div></div>
 </aside></div>
@@ -379,6 +424,7 @@ function changeView(next) {
   $('scene-callout').hidden = true;
   visual?.move(mode,selectedSeat,selectedSector);
   update();
+  if(matchMedia('(max-width:580px)').matches) globalThis.scrollTo?.({top:0,behavior:'instant'});
 }
 sectorSelect.onchange = () => chooseSector(arena[Number(sectorSelect.value)-1],false);
 $('budget').onchange = () => {
@@ -1174,8 +1220,6 @@ function createArena() {
   aerialPool.position.set(-9,48,5);
   aerialPool.target.position.set(0,0,0);
   scene.add(aerialPool,aerialPool.target);
-  const sectorFocus=new THREE.SpotLight(0xf2f8ff,0,85,.62,.88,2);
-  scene.add(sectorFocus,sectorFocus.target);
   // Broad pools from the overhead LED banks fall on the faces of the stands.
   for(const side of [-1,1]) for(const x of [-24,0,24]) {
     const spot=new THREE.SpotLight(x===0?0xfff9ee:0xeef5ff,x===0?1250:1550,75,.56,.78,2);
@@ -1472,8 +1516,8 @@ function createArena() {
     return new THREE.MeshStandardMaterial({map,emissive:'#d0bb9c',emissiveMap:map,emissiveIntensity:.47,
       roughness:.29,metalness:.15});
   });
-  const soldChair=new THREE.Color(clubSilver).multiplyScalar(.095);
-  const availableChair=new THREE.Color(clubGreen).lerp(new THREE.Color(clubSilver),.19);
+  const soldChair=new THREE.Color(0x18201e);
+  const availableChair=new THREE.Color(clubGreen).multiplyScalar(2.8);
   const selectedChair=new THREE.Color(clubRed).multiplyScalar(1.32);
   const hoverChair=new THREE.Color(clubSilver).multiplyScalar(1.42);
   const chairEdge=new THREE.MeshBasicMaterial({
@@ -1805,7 +1849,7 @@ function createArena() {
         }
       });
     }
-    const extra=new THREE.InstancedMesh(distantSeatGeometry,sectorPlastic,extraSeats.length*2);
+    const extra=new THREE.InstancedMesh(distantSeatGeometry,sectorPlastic.clone(),extraSeats.length*2);
     extraSeats.forEach(({x,z,rise,normal,width,color},i)=>{
       chair(x,z,rise,normal,extra,i*2,width,hardware);
       extra.setColorAt(i*2,color);
@@ -2848,31 +2892,35 @@ function createArena() {
   }
   function updateSectorLight(elapsed) {
     const active=currentMode==='overview' ? hovered : undefined;
-    const follow=reduce.matches?1:1-Math.exp(-Math.max(0,elapsed)/85);
     let settling=false;
     for(let i=0;i<sectionRows.length;i++) {
       const tier=sectionRows[i];
       const target=active===arena[i] ? 1 : 0;
       const previous=tier.userData.highlight ?? 0;
+      const follow=reduce.matches ? 1 : 1-Math.exp(-Math.max(0,elapsed)/(target>previous?155:210));
       const next=Math.abs(previous-target)<.002 ? target : THREE.MathUtils.lerp(previous,target,follow);
       tier.userData.highlight=next;
       settling ||= next!==target;
-      for(const material of [...tier.material,seatMeshes[i].mesh.material]) {
-        material.emissive.set(0xc8d7ce);
-        material.emissiveIntensity=next*.045;
+      // Light the traced sector materials, rather than projecting a circular spotlight.
+      // Multiplying the albedo preserves green plastic and its existing surface shading.
+      const chairMaterial=seatMeshes[i].mesh.material;
+      chairMaterial.color.copy(plastic.color).multiplyScalar(1+next*.88);
+      chairMaterial.emissive.set(clubGreen);
+      chairMaterial.emissiveIntensity=next*.25;
+      chairMaterial.envMapIntensity*=1-next*.45;
+      chairMaterial.clearcoat*=1-next*.32;
+      const backgroundMaterial=seatMeshes[i].extra.material;
+      backgroundMaterial.color.copy(chairMaterial.color).multiplyScalar(currentMode==='section' && section===arena[i] ? .50 : 1);
+      backgroundMaterial.emissive.copy(chairMaterial.emissive);
+      backgroundMaterial.emissiveIntensity=currentMode==='section' ? 0 : chairMaterial.emissiveIntensity;
+      backgroundMaterial.roughness=chairMaterial.roughness;
+      backgroundMaterial.clearcoat=chairMaterial.clearcoat;
+      backgroundMaterial.envMapIntensity=chairMaterial.envMapIntensity;
+      for(const material of tier.material) {
+        material.color.multiplyScalar(1+next*.62);
+        material.emissiveIntensity=0;
       }
     }
-    if(active) {
-      const anchor=pins[active.number-1].anchor;
-      sectorFocus.position.set(anchor.x*.82,29,anchor.z*.82);
-      sectorFocus.target.position.copy(anchor);
-      sectorFocus.target.updateMatrixWorld();
-    }
-    const desiredIntensity=active ? 9000 : 0;
-    const previousIntensity=sectorFocus.intensity;
-    sectorFocus.intensity=Math.abs(previousIntensity-desiredIntensity)<8 ? desiredIntensity :
-      THREE.MathUtils.lerp(previousIntensity,desiredIntensity,follow);
-    settling ||= sectorFocus.intensity!==desiredIntensity;
     return settling;
   }
   function draw(time) {
