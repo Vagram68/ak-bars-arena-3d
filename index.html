@@ -337,6 +337,33 @@ dialog li button {padding:4px 7px}
   #panel[data-empty-seats="true"] .seat-status {font-size:14px;line-height:1.6;margin:16px 0 12px}
 }
 
+/* Give the arena priority; keep row and seat selection in a shallow dock. */
+@media(max-width:580px) {
+  .layout[data-mode="section"] {
+    display:flex;flex-direction:column;height:calc(100svh - 86px);min-height:510px;
+  }
+  .layout[data-mode="section"] .scene {height:auto;min-height:270px;flex:1}
+  #panel[data-mode="section"] {padding:9px 12px max(10px,env(safe-area-inset-bottom));flex:none}
+  #panel[data-mode="section"] .chooser h2 {display:none}
+  #panel[data-mode="section"] .controls {gap:8px}
+  #panel[data-mode="section"] .controls label {font-size:10px;gap:1px}
+  #panel[data-mode="section"] .controls select {font-size:16px;height:44px}
+  .mobile-row-picker {margin-top:7px;gap:5px;grid-template-columns:25px repeat(5,minmax(0,1fr))}
+  .mobile-row-picker button {font-size:14px}
+  .seat-status {font-size:11px;margin:5px 0}
+  .layout[data-mode="section"] .row[data-mobile-active="true"] {
+    grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;
+  }
+  .layout[data-mode="section"] .row button {height:44px;gap:0;font-size:15px}
+  .layout[data-mode="section"] .row button .seat-price {display:none}
+  #panel[data-mode="section"] .legend {display:none}
+  #panel[data-mode="section"] .order {margin-top:7px}
+  #panel[data-empty-seats="true"] .seat-status {font-size:13px;margin:10px 0}
+}
+@media(max-width:360px) {
+  .layout[data-mode="section"] .row[data-mobile-active="true"] {grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+}
+
 </style>
 </head>
 <body>
@@ -462,7 +489,8 @@ function update() {
       $('mobile-row-picker').append(button);
     }
     const available=selectedSector.seats.filter(seat=>seat.row===mobileRow && eligible(seat)).length;
-    $('seat-status').textContent=available ? 'Ряд '+mobileRow+' · выберите место, чтобы увидеть обзор' : 'В этом бюджете мест нет. Измените бюджет или сектор.';
+    const rowPrice=selectedSector.seats.find(seat=>seat.row===mobileRow && eligible(seat))?.price;
+    $('seat-status').textContent=available ? 'Места · '+rub(rowPrice)+' · нажмите для обзора' : 'В этом бюджете мест нет. Измените бюджет или сектор.';
   }
   $('seat-status').hidden=mode!=='section';
   buttons.forEach((button,i) => {
