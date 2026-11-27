@@ -63,7 +63,7 @@ h1 {font-size:16px;font-weight:670;letter-spacing:-.027em}
 .sector-pin.dim {opacity:.45}
 .scene-callout[data-kind="sector"] {display:none}
 .zone-label {
-  position:absolute;z-index:1;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;
+  position:absolute;z-index:1;transform:translate(-50%,calc(-100% - 12px));pointer-events:none;white-space:nowrap;
   padding:3px 7px;border:1px solid #b6c7ce52;border-radius:4px;background:#101e18ef;
   color:#fff;font-size:11px;font-weight:650;line-height:1.2;
 }
@@ -163,7 +163,6 @@ dialog li button {padding:4px 7px}
   .view-controls button {height:28px;min-width:28px;padding:0 5px}
   .sector-pin {width:30px;height:32px;padding:0;font-size:11px}
   .sector-pin::after {left:9px;right:9px;bottom:3px}
-  .zone-direction,.zone-estimate {display:none}
   .zone-label {font-size:8px;padding:2px 4px}
   #panel {right:13px;bottom:13px;width:min(304px,calc(100% - 26px))}
   #panel[data-mode="seat"] {left:13px;right:13px;width:auto;max-width:none;bottom:12px}
