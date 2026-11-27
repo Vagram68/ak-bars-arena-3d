@@ -40,7 +40,7 @@ h1 {font-size:16px;font-weight:670;letter-spacing:-.027em}
   min-height:390px;isolation:isolate;
 }
 .layout[data-mode="overview"] .scene {
-  background:radial-gradient(ellipse at 50% 44%,#25383e 0%,#111f29 48%,#070d16 82%,#050911 100%);
+  background:#000;
 }
 .layout[data-mode="overview"] .scene::after {box-shadow:inset 0 20px 48px #14212a33}
 .scene::after {
@@ -1174,6 +1174,8 @@ function createArena() {
   aerialPool.position.set(-9,48,5);
   aerialPool.target.position.set(0,0,0);
   scene.add(aerialPool,aerialPool.target);
+  const sectorFocus=new THREE.SpotLight(0xf2f8ff,0,85,.62,.88,2);
+  scene.add(sectorFocus,sectorFocus.target);
   // Broad pools from the overhead LED banks fall on the faces of the stands.
   for(const side of [-1,1]) for(const x of [-24,0,24]) {
     const spot=new THREE.SpotLight(x===0?0xfff9ee:0xeef5ff,x===0?1250:1550,75,.56,.78,2);
@@ -1852,11 +1854,13 @@ function createArena() {
   const entrancePaint=new THREE.MeshStandardMaterial({
     color:0x713228,emissive:0x3a1911,emissiveIntensity:.18,roughness:.64
   });
+  const entranceViews=[];
   function standEntrance(angle,depth,floor,maxWidth) {
     const [x,z]=boundary(angle,depth);
     const facing=seatAxes(angle,depth);
     const yaw=Math.atan2(facing.x,facing.z);
     const width=Math.min(2.48,maxWidth-.28);
+    entranceViews.push({x,z,floor,facing,yaw,width});
     function part(material,across,up,inward,w,h,d) {
       detail(material,x+facing.z*across+facing.x*inward,floor+up,
         z-facing.x*across+facing.z*inward,w,h,d,0,yaw);
@@ -2539,6 +2543,26 @@ function createArena() {
   scene.add(roof);
   bakeSurfaces();
   flushDetails();
+  // The opening shot starts inside a real stand portal, before revealing the bowl.
+  const entranceView=entranceViews.filter(view=>view.z>0).sort((a,b)=>Math.abs(a.x)-Math.abs(b.x))[0];
+  const introPassage=new THREE.Group();
+  introPassage.visible=false;
+  if(entranceView) {
+    const {x,z,floor,yaw,width}=entranceView;
+    introPassage.position.set(x,floor,z);
+    introPassage.rotation.y=yaw;
+    const wall=matte(0x333c3c);
+    const tunnelPart=(w,h,d,px,py,pz,material=wall)=>{
+      const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+      mesh.position.set(px,py,pz);introPassage.add(mesh);
+    };
+    tunnelPart(width+.25,.15,3.2,0,-.12,.4);
+    tunnelPart(.16,2.35,3.2,-width/2,1.10,.4);
+    tunnelPart(.16,2.35,3.2,width/2,1.10,.4);
+    tunnelPart(width+.25,.16,3.2,0,2.27,.4);
+    tunnelPart(width*.65,.025,1.7,0,2.16,.3,doorStrip);
+    scene.add(introPassage);
+  }
   const projected = new THREE.Vector3();
   const tipPosition=new THREE.Vector3(), tipMatrix=new THREE.Matrix4();
   const callout=$('scene-callout'), tooltipLabel=$('hover-label'), tooltipPrice=$('hover-price');
@@ -2828,16 +2852,27 @@ function createArena() {
     let settling=false;
     for(let i=0;i<sectionRows.length;i++) {
       const tier=sectionRows[i];
-      const target=active===arena[i] ? .15 : 0;
+      const target=active===arena[i] ? 1 : 0;
       const previous=tier.userData.highlight ?? 0;
       const next=Math.abs(previous-target)<.002 ? target : THREE.MathUtils.lerp(previous,target,follow);
       tier.userData.highlight=next;
       settling ||= next!==target;
       for(const material of [...tier.material,seatMeshes[i].mesh.material]) {
         material.emissive.set(0xc8d7ce);
-        material.emissiveIntensity=next;
+        material.emissiveIntensity=next*.045;
       }
     }
+    if(active) {
+      const anchor=pins[active.number-1].anchor;
+      sectorFocus.position.set(anchor.x*.82,29,anchor.z*.82);
+      sectorFocus.target.position.copy(anchor);
+      sectorFocus.target.updateMatrixWorld();
+    }
+    const desiredIntensity=active ? 9000 : 0;
+    const previousIntensity=sectorFocus.intensity;
+    sectorFocus.intensity=Math.abs(previousIntensity-desiredIntensity)<8 ? desiredIntensity :
+      THREE.MathUtils.lerp(previousIntensity,desiredIntensity,follow);
+    settling ||= sectorFocus.intensity!==desiredIntensity;
     return settling;
   }
   function draw(time) {
@@ -2858,7 +2893,27 @@ function createArena() {
         destinations();
       }
     }
-    if(flight?.walk) {
+    introPassage.visible=Boolean(flight?.intro && progress<.34);
+    if(currentMode==='overview') $('view-step').textContent=flight?.intro && progress<1 ? 'Вход на арену' : 'Вся арена';
+    if(flight?.intro) {
+      const {inside,mouth,outside}=flight.intro;
+      if(progress<.32) {
+        const walk=THREE.MathUtils.smoothstep(progress,0,.32);
+        position.lerpVectors(inside,mouth,walk);
+        position.y+=Math.sin(walk*Math.PI*4)*.018;
+      } else {
+        const pull=THREE.MathUtils.smoothstep(progress,.32,1);
+        const high=outside.clone().lerp(desiredPosition,.36);
+        high.y=Math.max(25,high.y);
+        const path=new THREE.CatmullRomCurve3([mouth,outside,high,desiredPosition]);
+        path.getPoint(pull,position);
+      }
+      const reveal=THREE.MathUtils.smoothstep(progress,.32,.82);
+      lookRig.position.copy(position);
+      lookRig.lookAt(0,THREE.MathUtils.lerp(4,0,reveal),0);
+      camera.quaternion.copy(lookRig.quaternion);
+      camera.fov=THREE.MathUtils.lerp(64,desiredFov,reveal);
+    } else if(flight?.walk) {
       previousWalkRotation.copy(camera.quaternion);
       followSeatFlight(flight.walk,progress);
       previousWalkRotation.rotateTowards(camera.quaternion,Math.max(0,elapsed)*.006);
@@ -2884,15 +2939,16 @@ function createArena() {
     sign.visible=showInterior;
     roof.visible=showInterior;
     safetyNets.visible=showInterior;
-    const targetExposure=currentMode==='overview' ? 1.42 : isSeatMode() ? 1.34 : 1.32;
+    const targetExposure=currentMode==='overview' ? 1.02 : isSeatMode() ? 1.34 : 1.48;
     renderer.toneMappingExposure=THREE.MathUtils.lerp(fromExposure,targetExposure,
       THREE.MathUtils.smoothstep(progress,0,1));
     const aerialMix=THREE.MathUtils.smoothstep(position.y,22,105);
+    const overviewDim=1-.43*aerialMix;
     ambient.intensity=THREE.MathUtils.lerp(.88,.28,aerialMix);
-    key.intensity=THREE.MathUtils.lerp(3.35,2.75,aerialMix);
+    key.intensity=THREE.MathUtils.lerp(3.35,2.75,aerialMix)*overviewDim;
     fill.intensity=THREE.MathUtils.lerp(1.12,.70,aerialMix);
-    aerialRim.intensity=1.35*aerialMix;
-    aerialPool.intensity=25500*aerialMix;
+    aerialRim.intensity=1.35*aerialMix*overviewDim;
+    aerialPool.intensity=25500*aerialMix*overviewDim;
     scene.environmentIntensity=THREE.MathUtils.lerp(.66,.36,aerialMix);
     // Broader highlights on distant plastic survive the subpixel-sized seat rows.
     // Keep the established close-up finish while approaching eye level.
@@ -3194,6 +3250,16 @@ function createArena() {
     start=initialized&&!reduce.matches?performance.now():undefined;
     flight=start===undefined ? undefined : planFlight(previous,next);
     duration=flight?.duration ?? (next==='overview' ? 1180 : 850);
+    if(!initialized && next==='overview' && !reduce.matches && entranceView) {
+      const {x,z,floor,facing}=entranceView;
+      const inside=new THREE.Vector3(x+facing.x*.85,floor+1.62,z+facing.z*.85);
+      const mouth=new THREE.Vector3(x-facing.x*2.4,floor+1.62,z-facing.z*2.4);
+      const outside=new THREE.Vector3(x-facing.x*5.5,floor+3,z-facing.z*5.5);
+      position.copy(inside);fromPosition.copy(inside);
+      renderer.toneMappingExposure=fromExposure=1.34;
+      flight={intro:{inside,mouth,outside}};
+      duration=4600;start=performance.now();
+    }
     initialized=true;
     refresh();
   }};
