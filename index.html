@@ -50,21 +50,16 @@ h1 {font-size:16px;font-weight:670;letter-spacing:-.027em}
 .sector-pin {
   position:absolute;z-index:2;transform:translate(-50%,-50%);width:42px;height:42px;padding:0;
   border:0;border-radius:50%;background:transparent;color:#edf5ef;
-  font-variant-numeric:tabular-nums;font-size:21px;font-weight:650;letter-spacing:-.055em;
+  font-variant-numeric:tabular-nums;font-size:14px;font-weight:600;letter-spacing:-.025em;
   text-shadow:0 2px 5px #000,0 0 14px #06150de0;
   box-shadow:none;opacity:0;pointer-events:none;
   transition:opacity .18s ease,color .18s ease,background .18s ease;
 }
 .sector-pin.revealed,.sector-pin:focus-visible {opacity:1;pointer-events:auto}
-.sector-pin::after {
-  content:"";position:absolute;left:13px;right:13px;bottom:6px;height:2px;
-  background:#93dbb0;box-shadow:0 0 9px #69d99f8c;
-  transform:scaleX(0);transition:transform .18s ease;
-}
 .sector-pin:hover,.sector-pin.active,.sector-pin:focus-visible {
-  background:#123d2c9c;color:#fff;outline:1px solid #ceebd54d;outline-offset:-3px;
+  background:transparent;color:#fff;
 }
-.sector-pin:hover::after,.sector-pin.active::after,.sector-pin:focus-visible::after {transform:scaleX(1)}
+.sector-pin:focus-visible {outline:1px solid #ceebd54d;outline-offset:-3px}
 .sector-pin.dim {opacity:.45}
 .scene-callout[data-kind="sector"] {display:none}
 .zone-label {
@@ -166,7 +161,7 @@ dialog li button {padding:4px 7px}
   .view-controls {right:13px;bottom:82px}
   #view-controls #look-ice {font-size:11px}
   .view-controls button {height:28px;min-width:28px;padding:0 5px}
-  .sector-pin {width:30px;height:32px;padding:0;font-size:15px}
+  .sector-pin {width:30px;height:32px;padding:0;font-size:11px}
   .sector-pin::after {left:9px;right:9px;bottom:3px}
   .zone-direction,.zone-estimate {display:none}
   .zone-label {font-size:8px;padding:2px 4px}
@@ -1111,8 +1106,6 @@ function createArena() {
     spot.target.position.set(x*1.42,5.7,side*(x===0?30:25));
     scene.add(spot,spot.target);
   }
-  const sectorSpot=new THREE.SpotLight(0xe8f6ff,0,72,.29,.78,2);
-  scene.add(sectorSpot,sectorSpot.target);
   const useShadows=Boolean(renderer.shadowMap);
   if(useShadows) {
     renderer.shadowMap.enabled=true;
@@ -1606,7 +1599,7 @@ function createArena() {
     geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
     geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
     geometry.computeVertexNormals();
-    const mesh=new THREE.Mesh(geometry,[riserFace,tread]);
+    const mesh=new THREE.Mesh(geometry,[riserFace.clone(),tread.clone()]);
     mesh.receiveShadow=true;
     mesh.userData.planSector=sector;
     scene.add(mesh);
@@ -1685,7 +1678,8 @@ function createArena() {
     hardware.userData.chairHardware=true;
     hardware.visible=false;
     scene.add(hardware);
-    const seats=new THREE.InstancedMesh(distantSeatGeometry,plastic,160);
+    const sectorPlastic=plastic.clone();
+    const seats=new THREE.InstancedMesh(distantSeatGeometry,sectorPlastic,160);
     const picking=new THREE.InstancedMesh(midSeatGeometry,plastic,160);
     picking.instanceMatrix=seats.instanceMatrix;
     const empty=new THREE.Matrix4().makeScale(0,0,0);
@@ -1732,7 +1726,7 @@ function createArena() {
         }
       });
     }
-    const extra=new THREE.InstancedMesh(distantSeatGeometry,plastic,extraSeats.length*2);
+    const extra=new THREE.InstancedMesh(distantSeatGeometry,sectorPlastic,extraSeats.length*2);
     extraSeats.forEach(({x,z,rise,normal,width,color},i)=>{
       chair(x,z,rise,normal,extra,i*2,width,hardware);
       extra.setColorAt(i*2,color);
@@ -2745,40 +2739,27 @@ function createArena() {
     }
     schedule();
   }
-  let spotSector;
   function updateSectorHighlight() {
     const active=currentMode==='overview' ? hovered : undefined;
     for(const {button} of pins) button.classList.toggle('revealed',button===buttons[(active?.number ?? 0)-1]);
-    if(active && active!==spotSector) {
-      const label=sectionPlans[active.number-1].label;
-      const y=tierY(planDepth(label.x,label.y));
-      if(!spotSector || sectorSpot.intensity<25) sectorSpot.target.position.set(label.x,y,label.y);
-      spotSector=active;
-    }
     schedule();
   }
   function updateSectorLight(elapsed) {
-    const lit=currentMode==='overview' && hovered===spotSector && spotSector;
-    const intensity=lit ? 2700 : 0;
-    if(currentMode!=='overview') {
-      sectorSpot.intensity=intensity;
-      return false;
+    const active=currentMode==='overview' ? hovered : undefined;
+    const follow=reduce.matches?1:1-Math.exp(-Math.max(0,elapsed)/85);
+    let settling=false;
+    for(let i=0;i<sectionRows.length;i++) {
+      const tier=sectionRows[i];
+      const target=active===arena[i] ? .15 : 0;
+      const previous=tier.userData.highlight ?? 0;
+      const next=Math.abs(previous-target)<.002 ? target : THREE.MathUtils.lerp(previous,target,follow);
+      tier.userData.highlight=next;
+      settling ||= next!==target;
+      for(const material of [...tier.material,seatMeshes[i].mesh.material]) {
+        material.emissive.set(0xc8d7ce);
+        material.emissiveIntensity=next;
+      }
     }
-    const follow=reduce.matches?1:1-Math.exp(-elapsed/65);
-    const target=sectorSpot.target.position;
-    let settling=Math.abs(sectorSpot.intensity-intensity)>3;
-    if(lit) {
-      const label=sectionPlans[spotSector.number-1].label;
-      const y=tierY(planDepth(label.x,label.y));
-      const remaining=Math.hypot(target.x-label.x,target.z-label.y);
-      const amount=remaining>.04 ? follow : 1;
-      target.x=THREE.MathUtils.lerp(target.x,label.x,amount);
-      target.y=THREE.MathUtils.lerp(target.y,y,amount);
-      target.z=THREE.MathUtils.lerp(target.z,label.y,amount);
-      settling ||= remaining>.04;
-    }
-    sectorSpot.position.set(target.x*.73,target.y+24,target.z*.73);
-    sectorSpot.intensity=settling?THREE.MathUtils.lerp(sectorSpot.intensity,intensity,follow):intensity;
     return settling;
   }
   function draw(time) {
