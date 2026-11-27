@@ -364,6 +364,32 @@ dialog li button {padding:4px 7px}
   .layout[data-mode="section"] .row[data-mobile-active="true"] {grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
 }
 
+
+@media(max-width:580px) {
+  .layout[data-mode="overview"],.layout[data-mode="section"],.layout[data-mode="seat"] {
+    display:flex;flex-direction:column;height:calc(100svh - 86px);min-height:510px;
+  }
+  .layout[data-mode="overview"] .scene,.layout[data-mode="section"] .scene,.layout[data-mode="seat"] .scene {
+    height:auto;min-height:220px;flex:1;
+  }
+  #panel[data-mode] {flex:none;overflow:hidden}
+  #panel[data-mode="overview"] {padding-top:12px;padding-bottom:12px}
+}
+
+@media(max-width:580px), (max-width:950px) and (max-height:500px) {
+  button,select {-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  .mobile-row-picker button,.row button,.mobile-sector,.actions button,.view-controls button,#go-back {
+    transition:background-color .16s ease,border-color .16s ease,color .16s ease,transform .12s ease;
+  }
+  .mobile-row-picker button:not(:disabled):active,.row button:not(:disabled):active,
+  .mobile-sector:active,.actions button:not(:disabled):active,.view-controls button:not(:disabled):active {
+    transform:scale(.97);
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  .mobile-row-picker button,.row button,.mobile-sector,.actions button,.view-controls button,#go-back {transition:none}
+}
+
 </style>
 </head>
 <body>
@@ -464,6 +490,11 @@ function eligible(seat) {
   return seat.available && seat.price <= Number($('budget').value);
 }
 function update() {
+  const dock=$('panel');
+  const animateDock=Boolean(dock.dataset.mode) && matchMedia('(max-width:580px)').matches &&
+    !matchMedia('(prefers-reduced-motion: reduce)').matches && Boolean(dock.animate);
+  const oldDockHeight=animateDock ? dock.getBoundingClientRect().height : 0;
+  if(animateDock) dock.getAnimations?.().forEach(animation=>animation.cancel());
   const selected = order.has(selectedSeat?.id);
   $('sector-title').textContent = selectedSector ? 'Сектор ' + selectedSector.number : 'Выберите сектор';
   sectorSelect.value = selectedSector?.number ?? '';
@@ -546,6 +577,11 @@ function update() {
   $('add').textContent = selected ? 'В заказе' : 'Добавить в заказ';
   $('order').disabled = !order.size;
   $('order').textContent = order.size ? 'К заказу · ' + order.size : 'Заказ';
+  if(animateDock) {
+    const nextHeight=dock.getBoundingClientRect().height;
+    if(Math.abs(oldDockHeight-nextHeight)>.5) dock.animate([{height:oldDockHeight+'px'},{height:nextHeight+'px'}],
+      {duration:340,easing:'cubic-bezier(.22,.61,.36,1)'});
+  }
 }
 function chooseSector(sector, refocus) {
   if (selectedSector !== sector) {selectedSeat=undefined;mobileRow=sector?.seats.find(eligible)?.row ?? 3;}
@@ -566,8 +602,8 @@ function changeView(next) {
   }
   mode = next;
   $('scene-callout').hidden = true;
-  visual?.move(mode,selectedSeat,selectedSector);
   update();
+  visual?.move(mode,selectedSeat,selectedSector);
   if(mobileLayout.matches) globalThis.scrollTo?.({top:0,behavior:'instant'});
 }
 sectorSelect.onchange = () => chooseSector(arena[Number(sectorSelect.value)-1],false);
@@ -1339,6 +1375,8 @@ function createArena() {
   renderer.setClearColor(0x111c32,0);
   stage.prepend(renderer.domElement);
   const canvas = renderer.domElement;
+  const portraitCanvas=matchMedia('(max-width:580px)');
+  let drawWidth=0,drawHeight=0,coastYaw=0,coastPitch=0;
   canvas.setAttribute('aria-label','Трёхмерная модель хоккейной арены');
   const scene = new THREE.Scene();
   const postProcess=typeof createArenaPost==='function' ? createArenaPost(renderer) : null;
@@ -3073,10 +3111,17 @@ function createArena() {
   }
   function draw(time) {
     frame=undefined;
-    const elapsed=lastDraw ? Math.min(76,time-lastDraw) : 16.7;
+    const elapsed=lastDraw ? Math.max(0,Math.min(76,time-lastDraw)) : 16.7;
     lastDraw=time;
     const progress=start===undefined ? 1 : THREE.MathUtils.clamp((time-start)/duration,0,1);
     let turning=false;
+    if(isSeatMode() && !pointer && !reduce.matches && Math.abs(coastYaw)+Math.abs(coastPitch)>.000006) {
+      const decay=Math.exp(-elapsed/145);
+      wantedYaw=wrap(wantedYaw+coastYaw*145*(1-decay));
+      wantedPitch=THREE.MathUtils.clamp(wantedPitch+coastPitch*145*(1-decay),-1.28,1.39);
+      coastYaw*=decay;coastPitch*=decay;
+      turning=true;
+    } else if(!pointer) {coastYaw=coastPitch=0;}
     if(isSeatMode()) {
       const dx=wrap(wantedYaw-yaw),dy=wantedPitch-pitch;
       if(Math.abs(dx)+Math.abs(dy)>.0003) {
@@ -3101,8 +3146,8 @@ function createArena() {
         const pull=THREE.MathUtils.smoothstep(progress,.32,1);
         const high=outside.clone().lerp(desiredPosition,.36);
         high.y=Math.max(25,high.y);
-        const path=new THREE.CatmullRomCurve3([mouth,outside,high,desiredPosition]);
-        path.getPoint(pull,position);
+        flight.intro.pullback ??= new THREE.CatmullRomCurve3([mouth,outside,high,desiredPosition.clone()]);
+        flight.intro.pullback.getPoint(pull,position);
       }
       const reveal=THREE.MathUtils.smoothstep(progress,.32,.82);
       lookRig.position.copy(position);
@@ -3194,7 +3239,7 @@ function createArena() {
       if(!element.hidden) {
         projected.copy(anchor).project(camera);
         element.style.left=(projected.x*.5+.5)*w+'px';
-        element.style.top=(.5-projected.y*.5)*h+'px';
+        element.style.top=((.5-projected.y*.5)*drawHeight+(h-drawHeight)*.5)+'px';
       }
     }
     for(const {button,anchor} of pins) positionLabel(button,anchor);
@@ -3219,12 +3264,23 @@ function createArena() {
   function resize() {
     const {clientWidth:w,clientHeight:h}=stage;
     if(!w || !h) return;
-    iceCaptureDirty=true;
-    renderer.setSize(w,h,false);
-    postProcess?.resize();
-    camera.aspect=w/h;
-    camera.updateProjectionMatrix();
-    destinations();
+    // Keep one camera gate and GPU buffer while the mobile dock opens/closes.
+    // The stage crops this fixed canvas; it never stretches the rendered image.
+    const renderHeight=portraitCanvas.matches ? Math.max(h,stage.parentElement?.clientHeight ?? h) : h;
+    canvas.style.height=renderHeight+'px';
+    canvas.style.top=portraitCanvas.matches?'50%':'0';
+    canvas.style.bottom='auto';
+    canvas.style.transform=portraitCanvas.matches?'translateY(-50%)':'none';
+    if(w!==drawWidth || renderHeight!==drawHeight) {
+      drawWidth=w;drawHeight=renderHeight;
+      iceCaptureDirty=true;
+      renderer.setSize(w,renderHeight,false);
+      postProcess?.resize();
+      camera.aspect=w/renderHeight;
+      camera.updateProjectionMatrix();
+      if(flight?.intro) flight.intro.pullback=undefined;
+      destinations();
+    }
     schedule();
   }
   new ResizeObserver(resize).observe(stage);
@@ -3264,7 +3320,7 @@ function createArena() {
     tipPosition.project(camera);
     const {clientWidth:width,clientHeight:height}=stage;
     const x=THREE.MathUtils.clamp((tipPosition.x*.5+.5)*width,66,width-66);
-    const y=THREE.MathUtils.clamp((.5-tipPosition.y*.5)*height-10,68,height-36);
+    const y=THREE.MathUtils.clamp((.5-tipPosition.y*.5)*drawHeight+(height-drawHeight)*.5-10,68,height-36);
     callout.style.left=x+'px';
     callout.style.top=y+'px';
   }
@@ -3327,16 +3383,23 @@ function createArena() {
   });
   canvas.addEventListener('pointerdown',event=>{
     if(!isSeatMode() || flight?.walk) return;
-    pointer={id:event.pointerId,x:event.clientX,y:event.clientY};
+    coastYaw=coastPitch=0;
+    pointer={id:event.pointerId,x:event.clientX,y:event.clientY,time:event.timeStamp??performance.now(),vy:0,vp:0};
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener('pointermove',event=>{
     if(isSeatMode()) {
       if(pointer?.id!==event.pointerId) return;
       const radians=THREE.MathUtils.degToRad(camera.fov);
-      const gain=radians/Math.max(280,stage.clientHeight);
-      look((pointer.x-event.clientX)*gain*1.03,(event.clientY-pointer.y)*gain*.88);
-      pointer={id:event.pointerId,x:event.clientX,y:event.clientY};
+      const gain=radians/Math.max(280,drawHeight);
+      const dx=(pointer.x-event.clientX)*gain*1.03,dy=(event.clientY-pointer.y)*gain*.88;
+      const now=event.timeStamp??performance.now(),dt=Math.max(8,now-pointer.time);
+      if(mobileLayout.matches) {
+        pointer.vy=THREE.MathUtils.lerp(pointer.vy,dx/dt,.5);
+        pointer.vp=THREE.MathUtils.lerp(pointer.vp,dy/dt,.5);
+      }
+      look(dx,dy);
+      pointer.x=event.clientX;pointer.y=event.clientY;pointer.time=now;
       return;
     }
     pendingPointer=event;
@@ -3361,6 +3424,16 @@ function createArena() {
       updateSectorHighlight();
     }
   }
+  canvas.addEventListener('pointerup',event=>{
+    if(pointer?.id!==event.pointerId) return;
+    if(mobileLayout.matches && !reduce.matches && (event.timeStamp??performance.now())-pointer.time<85) {
+      coastYaw=THREE.MathUtils.clamp(pointer.vy,-.0035,.0035);
+      coastPitch=THREE.MathUtils.clamp(pointer.vp,-.0018,.0018);
+    }
+    pointer=undefined;
+    deferFullFrame();
+  });
+  canvas.addEventListener('pointercancel',()=>{pointer=undefined;coastYaw=coastPitch=0;deferFullFrame();});
   canvas.addEventListener('lostpointercapture',()=>{
     pointer=undefined;
     deferFullFrame();
@@ -3379,11 +3452,18 @@ function createArena() {
     schedule();
   }
   function lookAtIce() {
+    coastYaw=coastPitch=0;
     deferFullFrame();
     wantedYaw=0;wantedPitch=0;
     schedule();
   }
   resize();
+  if(renderer.compileAsync && mobileLayout.matches) setTimeout(()=>{
+    const roofVisible=roof.visible,signVisible=sign.visible;
+    roof.visible=sign.visible=true;
+    try {renderer.compileAsync(scene,camera).catch(()=>{});}
+    finally {roof.visible=roofVisible;sign.visible=signVisible;}
+  },180);
   return {
     refresh,setSeatHover,lookAtIce,focus(){canvas.focus({preventScroll:true});},
     seatZoom(delta){
@@ -3402,7 +3482,7 @@ function createArena() {
     hint();
     currentMode=next;seat=nextSeat;section=nextSection;hovered=undefined;
     pendingPointer=undefined;
-    pointer=undefined;
+    pointer=undefined;coastYaw=coastPitch=0;
     idleAt=0;
     clearTimeout(settleTimer);
     clearTimeout(hoverTimer);
