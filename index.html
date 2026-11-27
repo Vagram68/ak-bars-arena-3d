@@ -40,7 +40,7 @@ h1 {font-size:16px;font-weight:670;letter-spacing:-.027em}
   min-height:390px;isolation:isolate;
 }
 .layout[data-mode="overview"] .scene {
-  background:radial-gradient(ellipse at 50% 51%,#214236,#14241d 55%,#09110e 88%);
+  background:radial-gradient(ellipse at 50% 51%,#263d42,#142129 55%,#080f16 88%);
 }
 .scene::after {
   position:absolute;inset:0;content:"";z-index:1;pointer-events:none;
@@ -1127,6 +1127,7 @@ function createArena() {
   const desiredPosition = new THREE.Vector3();
   const desiredTarget = new THREE.Vector3();
   const pins = [], zoneLabels = [], sectionRows = [], seatMeshes = [];
+  let hoveredZone;
   const cube = new THREE.BoxGeometry(1,1,1);
   const roundTube=new THREE.CylinderGeometry(.5,.5,1,12,1);
   const armPad=new THREE.BoxGeometry(1,1,1,5,5,5);
@@ -2728,6 +2729,7 @@ function createArena() {
       entry.numbers.visible=focused;
       entry.mesh.castShadow=Boolean(nearby);
       entry.extra.castShadow=Boolean(nearby);
+      entry.mesh.material.color.setRGB(...(currentMode==='overview' ? [.82,1.85,1.06] : [1,1,1]));
     }
   }
   function refresh() {
@@ -2807,7 +2809,7 @@ function createArena() {
     roof.visible=showInterior;
     safetyNets.visible=showInterior;
     renderer.toneMappingExposure=isSeatMode() ? THREE.MathUtils.lerp(1.22,1.34,interiorBlend)
-      : THREE.MathUtils.lerp(1.22,1.07,currentMode==='overview' ? progress : (flight ? 1-progress : 0));
+      : THREE.MathUtils.lerp(1.22,1.58,currentMode==='overview' ? progress : (flight ? 1-progress : 0));
     const sectorLightMoving=updateSectorLight(elapsed);
     const seatMoving=isSeatMode() && (pointer || time<idleAt);
     const moving=progress<1 || turning || Boolean(seatMoving) || hoverTimer!==undefined;
@@ -2848,7 +2850,10 @@ function createArena() {
       }
     }
     for(const {button,anchor} of pins) positionLabel(button,anchor);
-    for(const {element,anchor} of zoneLabels) positionLabel(element,anchor);
+    for(const zone of zoneLabels) {
+      if(zone===hoveredZone) positionLabel(zone.element,zone.anchor);
+      else zone.element.hidden=true;
+    }
     if(progress>=1) {
       start=undefined;
       flight=undefined;
@@ -2875,6 +2880,22 @@ function createArena() {
     schedule();
   }
   new ResizeObserver(resize).observe(stage);
+  function zoneAt(event) {
+    if(currentMode!=='overview' || start!==undefined) return;
+    const bounds=canvas.getBoundingClientRect();
+    let nearest, distance=28;
+    for(const zone of zoneLabels) {
+      projected.copy(zone.anchor).project(camera);
+      const x=bounds.left+(projected.x*.5+.5)*bounds.width;
+      const y=bounds.top+(.5-projected.y*.5)*bounds.height;
+      const delta=Math.hypot(event.clientX-x,event.clientY-y);
+      if(delta<distance) {
+        nearest=zone;
+        distance=delta;
+      }
+    }
+    return nearest;
+  }
   function pick(event) {
     if(start!==undefined) return;
     const bounds=canvas.getBoundingClientRect();
@@ -2932,6 +2953,13 @@ function createArena() {
   });
   let touchPreview, touchInput=false;
   canvas.addEventListener('click',event=>{
+    const zone=zoneAt(event);
+    if(zone) {
+      hoveredZone=zone;
+      hovered=undefined;
+      updateSectorHighlight();
+      return;
+    }
     const item=pick(event);
     if(!item) return;
     if(currentMode==='overview') {
@@ -2947,6 +2975,8 @@ function createArena() {
     else if(currentMode==='section') chooseSeat(item);
   });
   canvas.addEventListener('pointerleave',()=>{
+    hoveredZone=undefined;
+    schedule();
     pendingPointer=undefined;
     hint();
     if(currentMode==='section') setSeatHover();
@@ -2978,7 +3008,12 @@ function createArena() {
     const event=pendingPointer;
     pendingPointer=undefined;
     if(!event || isSeatMode()) return;
-    const item=pick(event);
+    const zone=zoneAt(event);
+    if(zone!==hoveredZone) {
+      hoveredZone=zone;
+      schedule();
+    }
+    const item=zone ? undefined : pick(event);
     canvas.style.cursor=item && (!item.id || eligible(item)) ? 'pointer' : 'default';
     if(currentMode==='section') setSeatHover(item);
     hint(item);
