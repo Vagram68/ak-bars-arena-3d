@@ -171,6 +171,50 @@ dialog li button {padding:4px 7px}
   footer {padding:7px 13px}
 }
 
+.mobile-sector-picker {display:none}
+@media(max-width:580px) {
+  .layout[data-mode="overview"] .scene {
+    height:calc(100dvh - 290px);min-height:290px;
+  }
+  #panel[data-mode="overview"] {
+    position:relative;inset:auto;width:100%;padding:16px;
+    background:#101c19;border-top:1px solid #ffffff1c;
+  }
+  #panel[data-mode="overview"] .mobile-sector-picker {display:block}
+  #panel[data-mode="overview"] #seat-options,
+  #panel[data-mode="overview"] .order,
+  .layout[data-mode="overview"] .scene-guide {display:none}
+  .mobile-sector-picker h2 {font-size:20px;letter-spacing:-.035em}
+  .mobile-sector-picker>p {font-size:12px;color:#b9c9c0;margin:3px 0 12px}
+  .mobile-sector-list {
+    display:grid;grid-template-rows:repeat(2,56px);grid-auto-flow:column;grid-auto-columns:94px;
+    gap:8px;overflow-x:auto;scroll-snap-type:x proximity;padding:0 2px 10px;
+    scrollbar-width:thin;scrollbar-color:#5b806c transparent;
+  }
+  .mobile-sector {
+    display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:3px;
+    padding:8px 11px;scroll-snap-align:start;background:#20392d;border:1px solid #668d7066;border-radius:9px;
+    text-align:left;min-height:48px;
+  }
+  .mobile-sector span {font-size:12px;color:#e8f1eb}
+  .mobile-sector strong {font-size:13px;font-weight:650;color:#b5e6c4}
+  .mobile-sector:active {background:#366b4c}
+  .arena-zones {margin-top:9px;font-size:12px;color:#b9c9c0}
+  .arena-zones summary {min-height:32px;cursor:pointer;padding:6px 0}
+  .arena-zones p {line-height:1.8;padding:5px 0}
+  .layout[data-mode="section"] .row button {height:40px}
+  #panel[data-mode="section"] {width:calc(100% - 26px)}
+  #panel[data-mode="seat"] .actions button {min-height:44px}
+  #panel[data-mode="seat"] .order {padding:12px}
+  #panel[data-mode="seat"] #price {font-size:21px}
+  #panel[data-mode="seat"] #selection {white-space:normal;max-width:135px;font-size:12px}
+}
+@media(max-width:580px) {
+  .layout[data-mode="seat"] .view-controls {bottom:124px}
+  .layout[data-mode="seat"] .scene-guide {display:none}
+  #panel[data-mode="seat"] #order:disabled {display:none}
+}
+
 </style>
 </head>
 <body>
@@ -190,6 +234,11 @@ dialog li button {padding:4px 7px}
 <div class="scene-guide" id="tip">Выберите сектор на арене</div>
 </div>
 <aside id="panel">
+<section class="mobile-sector-picker" aria-label="Выбор сектора">
+<h2>Выберите сектор</h2><p>Посмотрите вид с места перед покупкой</p>
+<div id="mobile-sector-list" class="mobile-sector-list"></div>
+<details class="arena-zones"><summary>Зоны арены</summary><p>VIP-ложа · Бизнес-ложа · Кафе · Скамейки запасных · Выходы игроков · Судьи · Пресса · Комментаторские кабины</p></details>
+</section>
 <details id="seat-options"><summary id="seat-options-label">Секторы и цены</summary><div class="chooser">
 <h2 id="sector-title" hidden>Выберите сектор</h2>
 <div class="controls"><label>Сектор<select id="sector"></select></label><label>Бюджет<select id="budget"><option value="3300">Любой</option><option value="1600">До 1 600 ₽</option><option value="2200">До 2 200 ₽</option><option value="2800">До 2 800 ₽</option></select></label></div>
@@ -238,6 +287,19 @@ const buttons = arena.map(sector => {
   button.setAttribute('aria-label', 'Сектор ' + sector.number);
   button.onclick = () => chooseSector(sector, true);
   $('fallback').append(button);
+  return button;
+});
+const mobileSectorButtons=arena.map(sector=>{
+  const button=document.createElement('button');
+  button.className='mobile-sector';
+  const label=document.createElement('span');
+  label.textContent='Сектор '+sector.number;
+  const price=document.createElement('strong');
+  price.textContent='от '+rub(Math.min(...sector.seats.filter(seat=>seat.available).map(seat=>seat.price)));
+  button.append(label,price);
+  button.setAttribute('aria-label','Выбрать сектор '+sector.number);
+  button.onclick=()=>chooseSector(sector,true);
+  $('mobile-sector-list').append(button);
   return button;
 });
 function eligible(seat) {
@@ -2950,7 +3012,6 @@ function createArena() {
       updateSectorHighlight();
     });
   });
-  let touchPreview, touchInput=false;
   canvas.addEventListener('click',event=>{
     const zone=zoneAt(event);
     if(zone) {
@@ -2962,13 +3023,6 @@ function createArena() {
     const item=pick(event);
     if(!item) return;
     if(currentMode==='overview') {
-      if(touchInput && touchPreview!==item) {
-        touchPreview=item;
-        hovered=item;
-        updateSectorHighlight();
-        return;
-      }
-      touchPreview=undefined;
       chooseSector(item,true);
     }
     else if(currentMode==='section') chooseSeat(item);
@@ -2985,7 +3039,6 @@ function createArena() {
     }
   });
   canvas.addEventListener('pointerdown',event=>{
-    touchInput=event.pointerType==='touch';
     if(!isSeatMode() || flight?.walk) return;
     pointer={id:event.pointerId,x:event.clientX,y:event.clientY};
     canvas.setPointerCapture(event.pointerId);
