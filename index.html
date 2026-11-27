@@ -1046,6 +1046,11 @@ function createArenaPost(renderer) {
       gl_FragColor=vec4(color,sampleColor.a);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
+      vec3 displayColor=gl_FragColor.rgb;
+      float luminance=dot(displayColor,vec3(.2126,.7152,.0722));
+      float greenChroma=max(0.,displayColor.g-max(displayColor.r,displayColor.b));
+      float saturation=1.25+.75*smoothstep(.003,.06,greenChroma);
+      gl_FragColor.rgb=clamp(mix(vec3(luminance),displayColor,saturation),0.,1.);
       gl_FragColor.rgb*=gl_FragColor.a;
     }`;
   const composite=pass(compositeShader,{frame:{value:frame.texture},highlights:{value:bloom.texture},
@@ -1234,9 +1239,9 @@ function createArena() {
   }
   const seatGeometry=moldedShell(8);
   const midSeatGeometry=moldedShell(4), distantSeatGeometry=moldedShell(2);
-  const plastic=new THREE.MeshPhysicalMaterial({color:0xffffff,vertexColors:true,roughness:.46,
-    clearcoat:.26,clearcoatRoughness:.37});
-  plastic.color.setRGB(.94,1.16,1.02);
+  const plastic=new THREE.MeshPhysicalMaterial({color:0xffffff,vertexColors:true,roughness:.60,
+    envMapIntensity:.32,clearcoat:.18,clearcoatRoughness:.44});
+  plastic.color.setRGB(.60,1.65,1.0);
   const props=new THREE.Object3D();
   const batches=new Map();
   const tubes=new Map();
@@ -1402,7 +1407,7 @@ function createArena() {
   plastic.roughness=.57;
   plastic.clearcoat=.21;
   plastic.bumpScale=.004;
-  const tread=bandMaterial(0x777675);
+  const tread=bandMaterial(0x686a65);
   const riserFace=bandMaterial(0x424444);
   const aisle=bandMaterial(0x8c8984);
   const stairFace=bandMaterial(0x57544f);
