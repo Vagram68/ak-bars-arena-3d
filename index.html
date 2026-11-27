@@ -1066,6 +1066,7 @@ function createArenaPost(renderer) {
     uniform sampler2D frame;
     uniform sampler2D highlights,contact,depth;
     uniform vec2 contactPixel;
+    uniform float sceneLight;
     varying vec2 screenUV;
     void main() {
       vec4 sampleColor=texture2D(frame,screenUV);
@@ -1082,7 +1083,7 @@ function createArenaPost(renderer) {
         shadows+=texture2D(contact,at).r*valid;
         weight+=valid;
       }
-      color=color*(shadows/weight)+texture2D(highlights,screenUV).rgb*.43;
+      color=(color*(shadows/weight)+texture2D(highlights,screenUV).rgb*.43)*sceneLight;
       float brightness=dot(color,vec3(.2126,.7152,.0722));
       float corners=dot(screenUV-.5,screenUV-.5);
       color*=mix(vec3(.83,.948,1.08),vec3(1.065,1.035,.99),smoothstep(.026,1.18,brightness));
@@ -1100,7 +1101,7 @@ function createArenaPost(renderer) {
       gl_FragColor.rgb*=gl_FragColor.a;
     }`;
   const composite=pass(compositeShader,{frame:{value:frame.texture},highlights:{value:bloom.texture},
-    contact:{value:contact.texture},depth:{value:depth},contactPixel:{value:new THREE.Vector2()}},true);
+    contact:{value:contact.texture},depth:{value:depth},contactPixel:{value:new THREE.Vector2()},sceneLight:{value:1}},true);
   const size=new THREE.Vector2();
   function renderPass(material,target) {
     quad.material=material;
@@ -1118,7 +1119,8 @@ function createArenaPost(renderer) {
       bloom.setSize(Math.max(1,Math.ceil(width/3)),Math.max(1,Math.ceil(height/3)));
       scratch.setSize(bloom.width,bloom.height);
     },
-    render(scene,view){
+    render(scene,view,sceneLight=1){
+      composite.uniforms.sceneLight.value=sceneLight;
       renderer.setRenderTarget(frame);
       renderer.render(scene,view);
       contactShade.uniforms.inverseProjection.value.copy(view.projectionMatrixInverse);
@@ -2904,9 +2906,9 @@ function createArena() {
       // Light the traced sector materials, rather than projecting a circular spotlight.
       // Multiplying the albedo preserves green plastic and its existing surface shading.
       const chairMaterial=seatMeshes[i].mesh.material;
-      chairMaterial.color.copy(plastic.color).multiplyScalar(1+next*.88);
+      chairMaterial.color.copy(plastic.color).multiplyScalar(1+next*2.2);
       chairMaterial.emissive.set(clubGreen);
-      chairMaterial.emissiveIntensity=next*.25;
+      chairMaterial.emissiveIntensity=next*.42;
       chairMaterial.envMapIntensity*=1-next*.45;
       chairMaterial.clearcoat*=1-next*.32;
       const backgroundMaterial=seatMeshes[i].extra.material;
@@ -2917,7 +2919,7 @@ function createArena() {
       backgroundMaterial.clearcoat=chairMaterial.clearcoat;
       backgroundMaterial.envMapIntensity=chairMaterial.envMapIntensity;
       for(const material of tier.material) {
-        material.color.multiplyScalar(1+next*.62);
+        material.color.multiplyScalar(1+next*1.65);
         material.emissiveIntensity=0;
       }
     }
@@ -3037,7 +3039,7 @@ function createArena() {
       }
       glossyIce.material.uniforms.reflectionBlend.value=reflectionBlend;
     }
-    if(postProcess) postProcess.render(scene,camera);
+    if(postProcess) postProcess.render(scene,camera,THREE.MathUtils.lerp(1,.40,aerialMix));
     else renderer.render(scene,camera);
     placeTooltip();
     const {clientWidth:w,clientHeight:h}=stage;
