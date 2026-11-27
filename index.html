@@ -1179,6 +1179,11 @@ function createArenaPost(renderer) {
   const contact=new THREE.WebGLRenderTarget(1,1,{depthBuffer:false});
   const bloom=new THREE.WebGLRenderTarget(1,1,targetOptions);
   const scratch=new THREE.WebGLRenderTarget(1,1,targetOptions);
+  const gl=renderer.getContext();
+  const canFuse=gl.getParameter(gl.MAX_DRAW_BUFFERS)>=2;
+  const fusedTarget=new THREE.WebGLRenderTarget(1,1,{...targetOptions,count:2});
+  // Match the original AO and bloom attachment precision exactly.
+  fusedTarget.textures[0].type=THREE.UnsignedByteType;
   const vertexShader=`
     varying vec2 screenUV;
     void main() {
@@ -1244,6 +1249,18 @@ function createArenaPost(renderer) {
       gl_FragColor=vec4(vec3(ao),1.);
     }`,{depth:{value:depth},inverseProjection:{value:new THREE.Matrix4()},
       projectionScale:{value:new THREE.Vector2()}});
+  const fusedShader=contactShade.fragmentShader
+    .replace('varying vec2 screenUV;',`varying vec2 screenUV;
+      uniform sampler2D frame;
+      layout(location=0) out vec4 contactOutput;
+      layout(location=1) out vec4 bloomOutput;`)
+    .replace('void main(){',`void main(){
+      vec3 color=texture2D(frame,screenUV).rgb;
+      float peak=max(max(color.r,color.g),color.b);
+      bloomOutput=vec4(color*smoothstep(1.45,2.65,peak),1.);`)
+    .replaceAll('gl_FragColor','contactOutput');
+  const fusedContact=pass(fusedShader,{...contactShade.uniforms,frame:{value:frame.texture}});
+  fusedContact.glslVersion=THREE.GLSL3;
   const compositeShader=`
     uniform sampler2D frame;
     uniform sampler2D highlights,contact,depth;
@@ -1297,19 +1314,39 @@ function createArenaPost(renderer) {
       const width=Math.max(1,Math.round(size.x*scale)),height=Math.max(1,Math.round(size.y*scale));
       frame.setSize(width,height);
       contact.setSize(Math.max(1,Math.ceil(width/3)),Math.max(1,Math.ceil(height/3)));
+      fusedTarget.setSize(contact.width,contact.height);
       composite.uniforms.contactPixel.value.set(.94/contact.width,.94/contact.height);
       bloom.setSize(Math.max(1,Math.ceil(width/3)),Math.max(1,Math.ceil(height/3)));
       scratch.setSize(bloom.width,bloom.height);
     },
-    render(scene,view,sceneLight=1){
+    warmMobile(){
+      if(!canFuse || !renderer.compileAsync) return;
+      const old=quad.material,previousTarget=renderer.getRenderTarget();
+      quad.material=fusedContact;renderer.setRenderTarget(fusedTarget);
+      try {renderer.compileAsync(quadScene,camera).catch(()=>{});}
+      finally {quad.material=old;renderer.setRenderTarget(previousTarget);}
+    },
+    warmScene(scene,view){
+      const old=renderer.getRenderTarget();renderer.setRenderTarget(frame);
+      try {return renderer.compileAsync(scene,view);}
+      finally {renderer.setRenderTarget(old);}
+    },
+    render(scene,view,sceneLight=1,mobile=false){
       composite.uniforms.sceneLight.value=sceneLight;
       renderer.setRenderTarget(frame);
       renderer.render(scene,view);
       contactShade.uniforms.inverseProjection.value.copy(view.projectionMatrixInverse);
       contactShade.uniforms.projectionScale.value.set(view.projectionMatrix.elements[0],view.projectionMatrix.elements[5]);
-      renderPass(contactShade,contact);
-      renderPass(isolate,bloom);
-      blur.uniforms.inputImage.value=bloom.texture;
+      if(mobile && canFuse) {
+        renderPass(fusedContact,fusedTarget);
+        composite.uniforms.contact.value=fusedTarget.textures[0];
+        blur.uniforms.inputImage.value=fusedTarget.textures[1];
+      } else {
+        renderPass(contactShade,contact);
+        renderPass(isolate,bloom);
+        composite.uniforms.contact.value=contact.texture;
+        blur.uniforms.inputImage.value=bloom.texture;
+      }
       blur.uniforms.stepSize.value.set(1.35/bloom.width,0);
       renderPass(blur,scratch);
       blur.uniforms.inputImage.value=scratch.texture;
@@ -1409,6 +1446,11 @@ function createArena() {
   const perfOptions=typeof location!=='undefined' ? new URLSearchParams(location.search) : null;
   const profileRender=perfOptions?.has('profile') && Boolean(renderer.info);
   const profileNative=profileRender && perfOptions.has('native');
+  const profilePostNative=profileRender && perfOptions.has('post-native');
+  const profileGl=profileRender ? renderer.getContext() : null;
+  const timerExt=profileGl?.getExtension('EXT_disjoint_timer_query_webgl2');
+  const gpuQueries=[],gpuSamples={merged:[],separate:[]};
+  if(profileRender) console.debug('ARENA_GPU_TIMER '+Boolean(timerExt));
   const perfFrames=[];
   if(profileRender) renderer.info.autoReset=false;
   let mobileBatches,hiddenMobileSources=[],mobileMatrixLocks=[];
@@ -3257,6 +3299,10 @@ function createArena() {
     aerialRim.intensity=1.35*aerialMix*overviewDim;
     aerialPool.intensity=25500*aerialMix*overviewDim;
     scene.environmentIntensity=THREE.MathUtils.lerp(.66,.36,aerialMix);
+    const mobileLighting=mobileLayout.matches && !profilePostNative && !profileNative;
+    // Invisible zero-energy lights need no BRDF evaluation on mobile GPUs.
+    aerialRim.visible=!mobileLighting || aerialRim.intensity>0;
+    aerialPool.visible=!mobileLighting || aerialPool.intensity>0;
     // Broader highlights on distant plastic survive the subpixel-sized seat rows.
     // Keep the established close-up finish while approaching eye level.
     for(const entry of seatMeshes) {
@@ -3297,8 +3343,33 @@ function createArena() {
       }
       glossyIce.material.uniforms.reflectionBlend.value=reflectionBlend;
     }
-    if(postProcess) postProcess.render(scene,camera,THREE.MathUtils.lerp(1,.40,aerialMix));
+    const mobilePost=Boolean(mobileLighting && isSeatMode() && progress>=1);
+    let gpuQuery;
+    if(timerExt) {
+      for(let i=gpuQueries.length-1;i>=0;i--) {
+        const pending=gpuQueries[i],disjoint=profileGl.getParameter(timerExt.GPU_DISJOINT_EXT);
+        if(disjoint || profileGl.getQueryParameter(pending.query,profileGl.QUERY_RESULT_AVAILABLE)) {
+          if(!disjoint) {
+            const samples=gpuSamples[pending.label];
+            samples.push(profileGl.getQueryParameter(pending.query,profileGl.QUERY_RESULT)/1e6);
+            if(samples.length===20) {
+              console.debug('ARENA_GPU '+JSON.stringify({post:pending.label,ms:Math.round(samples.reduce((a,b)=>a+b,0)/20*100)/100}));
+              samples.length=0;
+            }
+          }
+          profileGl.deleteQuery(pending.query);gpuQueries.splice(i,1);
+        }
+      }
+      if(moving && gpuQueries.length<5) {
+        gpuQuery=profileGl.createQuery();profileGl.beginQuery(timerExt.TIME_ELAPSED_EXT,gpuQuery);
+      }
+    }
+    if(postProcess) postProcess.render(scene,camera,THREE.MathUtils.lerp(1,.40,aerialMix),mobilePost);
     else renderer.render(scene,camera);
+    if(gpuQuery) {
+      profileGl.endQuery(timerExt.TIME_ELAPSED_EXT);
+      gpuQueries.push({query:gpuQuery,label:mobilePost?'merged':'separate'});
+    }
     if(profileRender && isSeatMode() && moving) {
       perfFrames.push({cpu:performance.now()-cpuStart,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls});
       if(perfFrames.length===20) {
@@ -3539,9 +3610,13 @@ function createArena() {
   resize();
   if(renderer.compileAsync && mobileLayout.matches) setTimeout(()=>{
     const roofVisible=roof.visible,signVisible=sign.visible;
+    const rimVisible=aerialRim.visible,poolVisible=aerialPool.visible,shadowEnabled=key.castShadow;
     roof.visible=sign.visible=true;
-    try {renderer.compileAsync(scene,camera).catch(()=>{});}
-    finally {roof.visible=roofVisible;sign.visible=signVisible;}
+    aerialRim.visible=aerialPool.visible=false;
+    if(useShadows) key.castShadow=true;
+    postProcess?.warmMobile();
+    try {(postProcess?.warmScene ? postProcess.warmScene(scene,camera) : renderer.compileAsync(scene,camera)).catch(()=>{});}
+    finally {roof.visible=roofVisible;sign.visible=signVisible;aerialRim.visible=rimVisible;aerialPool.visible=poolVisible;key.castShadow=shadowEnabled;}
   },180);
   return {
     refresh,setSeatHover,lookAtIce,focus(){canvas.focus({preventScroll:true});},
