@@ -2893,11 +2893,11 @@ function createArena() {
     schedule();
   }
   function updateSectorLight(elapsed) {
-    const active=currentMode==='overview' ? hovered : undefined;
+    const active=currentMode==='overview' ? hovered : currentMode==='section' ? section : undefined;
     let settling=false;
     for(let i=0;i<sectionRows.length;i++) {
       const tier=sectionRows[i];
-      const target=active===arena[i] ? 1 : 0;
+      const target=active===arena[i] ? (currentMode==='overview' ? 1 : THREE.MathUtils.smoothstep(position.y,22,100)) : 0;
       const previous=tier.userData.highlight ?? 0;
       const follow=reduce.matches ? 1 : 1-Math.exp(-Math.max(0,elapsed)/(target>previous?155:210));
       const next=Math.abs(previous-target)<.002 ? target : THREE.MathUtils.lerp(previous,target,follow);
@@ -2906,11 +2906,11 @@ function createArena() {
       // Light the traced sector materials, rather than projecting a circular spotlight.
       // Multiplying the albedo preserves green plastic and its existing surface shading.
       const chairMaterial=seatMeshes[i].mesh.material;
-      chairMaterial.color.copy(plastic.color).multiplyScalar(1+next*2.2);
+      chairMaterial.color.copy(plastic.color).multiplyScalar(1+next*5.5);
       chairMaterial.emissive.set(clubGreen);
-      chairMaterial.emissiveIntensity=next*.42;
-      chairMaterial.envMapIntensity*=1-next*.45;
-      chairMaterial.clearcoat*=1-next*.32;
+      chairMaterial.emissiveIntensity=next*1.65;
+      chairMaterial.envMapIntensity*=1-next*.70;
+      chairMaterial.clearcoat*=1-next*.65;
       const backgroundMaterial=seatMeshes[i].extra.material;
       backgroundMaterial.color.copy(chairMaterial.color).multiplyScalar(currentMode==='section' && section===arena[i] ? .50 : 1);
       backgroundMaterial.emissive.copy(chairMaterial.emissive);
@@ -2919,7 +2919,7 @@ function createArena() {
       backgroundMaterial.clearcoat=chairMaterial.clearcoat;
       backgroundMaterial.envMapIntensity=chairMaterial.envMapIntensity;
       for(const material of tier.material) {
-        material.color.multiplyScalar(1+next*1.65);
+        material.color.multiplyScalar(1+next*4.2);
         material.emissiveIntensity=0;
       }
     }
