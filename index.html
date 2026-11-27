@@ -48,11 +48,21 @@ h1 {font-size:16px;font-weight:670;letter-spacing:-.027em}
 }
 .scene canvas {position:absolute;display:block;width:100%;height:100%;inset:0;touch-action:pan-y}
 .sector-pin {
-  position:absolute;z-index:2;transform:translate(-50%,-50%);min-width:27px;height:26px;padding:0 5px;
-  border:1px solid #a5b5be63;border-radius:5px;background:#154734f0;color:#fff;
-  font-variant-numeric:tabular-nums;font-size:11px;font-weight:720;box-shadow:0 2px 8px #030405aa;
+  position:absolute;z-index:2;transform:translate(-50%,-50%);width:42px;height:42px;padding:0;
+  border:0;border-radius:50%;background:transparent;color:#edf5ef;
+  font-variant-numeric:tabular-nums;font-size:21px;font-weight:650;letter-spacing:-.055em;
+  text-shadow:0 2px 5px #000,0 0 14px #06150de0;
+  box-shadow:none;transition:color .18s ease,background .18s ease;
 }
-.sector-pin:hover,.sector-pin.active {background:var(--silver);border-color:#fff;color:#111b16}
+.sector-pin::after {
+  content:"";position:absolute;left:13px;right:13px;bottom:6px;height:2px;
+  background:#93dbb0;box-shadow:0 0 9px #69d99f8c;
+  transform:scaleX(0);transition:transform .18s ease;
+}
+.sector-pin:hover,.sector-pin.active,.sector-pin:focus-visible {
+  background:#123d2c9c;color:#fff;outline:1px solid #ceebd54d;outline-offset:-3px;
+}
+.sector-pin:hover::after,.sector-pin.active::after,.sector-pin:focus-visible::after {transform:scaleX(1)}
 .sector-pin.dim {opacity:.45}
 .zone-label {
   position:absolute;z-index:1;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;
@@ -153,7 +163,8 @@ dialog li button {padding:4px 7px}
   .view-controls {right:13px;bottom:82px}
   #view-controls #look-ice {font-size:11px}
   .view-controls button {height:28px;min-width:28px;padding:0 5px}
-  .sector-pin {min-width:21px;height:21px;padding:0 2px;font-size:10px}
+  .sector-pin {width:30px;height:32px;padding:0;font-size:15px}
+  .sector-pin::after {left:9px;right:9px;bottom:3px}
   #panel {right:13px;bottom:13px;width:min(304px,calc(100% - 26px))}
   #panel[data-mode="seat"] {left:13px;right:13px;width:auto;max-width:none;bottom:12px}
   .actions button {padding:7px;font-size:11px}
