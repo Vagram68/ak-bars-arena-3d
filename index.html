@@ -1368,6 +1368,37 @@ const seatingPlan=[
   {"label":[2364,1725],"outline":[[2613,1820],[2607,1834],[2527,1920],[2527,1924],[2517,1926],[2511,1918],[2505,1918],[2481,1942],[2467,1948],[2361,1804],[2351,1802],[2345,1808],[2335,1806],[2249,1668],[2249,1660],[2259,1652],[2289,1620],[2293,1620],[2305,1606],[2311,1606],[2435,1688],[2441,1694],[2441,1702],[2435,1708],[2435,1714],[2441,1720],[2529,1774],[2533,1774],[2541,1764],[2567,1708],[2571,1704],[2579,1704],[2643,1736],[2641,1752]]},
 ];
 
+// Identical instanced geometry, partitioned for tighter frustum culling on phones.
+function createMobileSeatBatches(sources,chunkSize=128) {
+  const root=new THREE.Group();
+  const matrix=new THREE.Matrix4(),color=new THREE.Color();
+  for(const source of sources) {
+    let indices=[];
+    const flush=()=>{
+      if(!indices.length) return;
+      const batch=new THREE.InstancedMesh(source.geometry,source.material,indices.length);
+      batch.matrixAutoUpdate=false;
+      batch.matrix.copy(source.matrixWorld);
+      batch.castShadow=source.castShadow;batch.receiveShadow=source.receiveShadow;
+      batch.renderOrder=source.renderOrder;batch.layers.mask=source.layers.mask;
+      indices.forEach((index,i)=>{
+        source.getMatrixAt(index,matrix);batch.setMatrixAt(i,matrix);
+        if(source.instanceColor){source.getColorAt(index,color);batch.setColorAt(i,color);}
+      });
+      batch.computeBoundingSphere();
+      root.add(batch);indices=[];
+    };
+    for(let i=0;i<source.count;i++) {
+      source.getMatrixAt(i,matrix);
+      const e=matrix.elements;
+      if(Math.abs(e[0])+Math.abs(e[1])+Math.abs(e[2])<.000001) continue;
+      indices.push(i);if(indices.length===chunkSize) flush();
+    }
+    flush();
+  }
+  return root;
+}
+
 function createArena() {
   const stage = $('scene');
   const renderer = new THREE.WebGLRenderer({antialias:true,alpha:true});
@@ -1375,6 +1406,12 @@ function createArena() {
   renderer.setClearColor(0x111c32,0);
   stage.prepend(renderer.domElement);
   const canvas = renderer.domElement;
+  const perfOptions=typeof location!=='undefined' ? new URLSearchParams(location.search) : null;
+  const profileRender=perfOptions?.has('profile') && Boolean(renderer.info);
+  const profileNative=profileRender && perfOptions.has('native');
+  const perfFrames=[];
+  if(profileRender) renderer.info.autoReset=false;
+  let mobileBatches,hiddenMobileSources=[],mobileMatrixLocks=[];
   const portraitCanvas=matchMedia('(max-width:580px)');
   let drawWidth=0,drawHeight=0,coastYaw=0,coastPitch=0;
   canvas.setAttribute('aria-label','Трёхмерная модель хоккейной арены');
@@ -3062,6 +3099,33 @@ function createArena() {
       entry.extra.castShadow=!section || Boolean(nearby);
     }
   }
+  function clearMobileBatches() {
+    if(!mobileBatches) return;
+    for(const [source,visible] of hiddenMobileSources) source.visible=visible;
+    for(const [object,auto,worldAuto] of mobileMatrixLocks) {
+      object.matrixAutoUpdate=auto;object.matrixWorldAutoUpdate=worldAuto;object.matrixWorldNeedsUpdate=true;
+    }
+    scene.remove(mobileBatches);
+    for(const batch of mobileBatches.children) batch.dispose();
+    mobileBatches=undefined;hiddenMobileSources=[];mobileMatrixLocks=[];
+  }
+  function syncMobileBatches(ready) {
+    if(!ready){clearMobileBatches();return;}
+    if(mobileBatches) return;
+    scene.updateMatrixWorld(true);
+    const sources=seatMeshes.flatMap(entry=>[entry.mesh,entry.extra,
+      ...(entry.hardware.visible ? entry.hardware.children.filter(object=>object.isInstancedMesh) : [])]);
+    mobileBatches=createMobileSeatBatches(sources);
+    hiddenMobileSources=sources.map(source=>[source,source.visible]);
+    sources.forEach(source=>source.visible=false);
+    scene.add(mobileBatches);
+    scene.updateMatrixWorld(true);
+    scene.traverse(object=>{
+      if(!object.isMesh) return;
+      mobileMatrixLocks.push([object,object.matrixAutoUpdate,object.matrixWorldAutoUpdate]);
+      object.matrixAutoUpdate=false;object.matrixWorldAutoUpdate=false;
+    });
+  }
   function refresh() {
     if(hoveredSeat && !eligible(hoveredSeat)) setSeatHover();
     updateSectorHighlight();
@@ -3110,6 +3174,8 @@ function createArena() {
     return settling;
   }
   function draw(time) {
+    const cpuStart=profileRender?performance.now():0;
+    if(profileRender) renderer.info.reset();
     frame=undefined;
     const elapsed=lastDraw ? Math.max(0,Math.min(76,time-lastDraw)) : 16.7;
     lastDraw=time;
@@ -3211,6 +3277,7 @@ function createArena() {
       renderer.shadowMap.needsUpdate=true;
       dirtyShadow=false;
     }
+    syncMobileBatches(Boolean(renderer.isWebGLRenderer && mobileLayout.matches && isSeatMode() && progress>=1 && !profileNative));
     let reflectionMoving=false;
     if(glossyIce) {
       const fromSeat=showInterior;
@@ -3232,6 +3299,17 @@ function createArena() {
     }
     if(postProcess) postProcess.render(scene,camera,THREE.MathUtils.lerp(1,.40,aerialMix));
     else renderer.render(scene,camera);
+    if(profileRender && isSeatMode() && moving) {
+      perfFrames.push({cpu:performance.now()-cpuStart,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls});
+      if(perfFrames.length===20) {
+        console.debug('ARENA_PERF '+JSON.stringify({mode:mobileBatches?'mobile-batches':'native',
+          cpuMs:Math.round(perfFrames.reduce((sum,f)=>sum+f.cpu,0)/20*100)/100,
+          triangles:Math.round(perfFrames.reduce((sum,f)=>sum+f.triangles,0)/20),
+          calls:Math.round(perfFrames.reduce((sum,f)=>sum+f.calls,0)/20)}));
+        perfFrames.length=0;
+      }
+    }
+    if(!mobileBatches) {
     placeTooltip();
     const {clientWidth:w,clientHeight:h}=stage;
     function positionLabel(element,anchor) {
@@ -3246,6 +3324,7 @@ function createArena() {
     for(const zone of zoneLabels) {
       if(zone===hoveredZone) positionLabel(zone.element,zone.anchor);
       else zone.element.hidden=true;
+    }
     }
     if(progress>=1) {
       start=undefined;
@@ -3478,6 +3557,7 @@ function createArena() {
     move(next,nextSeat,nextSection) {
     if(initialized && next===currentMode && nextSeat===seat && nextSection===section) return;
     const previous=currentMode;
+    clearMobileBatches();
     setSeatHover();
     hint();
     currentMode=next;seat=nextSeat;section=nextSection;hovered=undefined;
