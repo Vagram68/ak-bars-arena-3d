@@ -1170,7 +1170,7 @@ function createArena() {
   const aerialRim=new THREE.DirectionalLight(0xcbe4ff,0);
   aerialRim.position.set(12,19,-34);
   scene.add(aerialRim);
-  const aerialPool=new THREE.SpotLight(0xfff4de,0,140,.94,.82,2);
+  const aerialPool=new THREE.SpotLight(0xf4f8ff,0,140,.94,.82,2);
   aerialPool.position.set(-9,48,5);
   aerialPool.target.position.set(0,0,0);
   scene.add(aerialPool,aerialPool.target);
@@ -2804,8 +2804,8 @@ function createArena() {
       entry.extra.geometry=nearby ? midSeatGeometry : distantSeatGeometry;
       entry.hardware.visible=Boolean(nearby);
       entry.numbers.visible=focused;
-      entry.mesh.castShadow=Boolean(nearby);
-      entry.extra.castShadow=Boolean(nearby);
+      entry.mesh.castShadow=!section || Boolean(nearby);
+      entry.extra.castShadow=!section || Boolean(nearby);
     }
   }
   function refresh() {
@@ -2888,12 +2888,20 @@ function createArena() {
     renderer.toneMappingExposure=THREE.MathUtils.lerp(fromExposure,targetExposure,
       THREE.MathUtils.smoothstep(progress,0,1));
     const aerialMix=THREE.MathUtils.smoothstep(position.y,22,105);
-    ambient.intensity=THREE.MathUtils.lerp(.88,.20,aerialMix);
-    key.intensity=THREE.MathUtils.lerp(3.35,1.65,aerialMix);
-    fill.intensity=THREE.MathUtils.lerp(1.12,.48,aerialMix);
-    aerialRim.intensity=.85*aerialMix;
-    aerialPool.intensity=17500*aerialMix;
-    scene.environmentIntensity=THREE.MathUtils.lerp(.66,.20,aerialMix);
+    ambient.intensity=THREE.MathUtils.lerp(.88,.28,aerialMix);
+    key.intensity=THREE.MathUtils.lerp(3.35,2.75,aerialMix);
+    fill.intensity=THREE.MathUtils.lerp(1.12,.70,aerialMix);
+    aerialRim.intensity=1.35*aerialMix;
+    aerialPool.intensity=25500*aerialMix;
+    scene.environmentIntensity=THREE.MathUtils.lerp(.66,.36,aerialMix);
+    // Broader highlights on distant plastic survive the subpixel-sized seat rows.
+    // Keep the established close-up finish while approaching eye level.
+    for(const entry of seatMeshes) {
+      const material=entry.mesh.material;
+      material.roughness=THREE.MathUtils.lerp(.57,.43,aerialMix);
+      material.clearcoat=THREE.MathUtils.lerp(.21,.48,aerialMix);
+      material.envMapIntensity=THREE.MathUtils.lerp(.32,.55,aerialMix);
+    }
     for(const tier of sectionRows) {
       tier.material[0].color.copy(riserFace.color).multiplyScalar(1-.18*aerialMix);
       tier.material[1].color.copy(tread.color).multiplyScalar(1-.50*aerialMix);
@@ -3157,6 +3165,7 @@ function createArena() {
       key.castShadow=Boolean(key.shadow.map);
       Object.assign(key.shadow.camera,section ? {left:-30,right:30,bottom:-27,top:31,far:87} : {left:-65,right:65,bottom:-54,top:54,far:160});
       key.shadow.camera.updateProjectionMatrix();
+      key.shadow.normalBias=section ? .010 : .035;
       if(section && section!==shadowSection) {
         const [x,z]=boundary(section.viewAngle,7.9);
         key.target.position.set(x*.56,1,z*.56);
