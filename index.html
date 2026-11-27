@@ -165,6 +165,8 @@ dialog li button {padding:4px 7px}
   .view-controls button {height:28px;min-width:28px;padding:0 5px}
   .sector-pin {width:30px;height:32px;padding:0;font-size:15px}
   .sector-pin::after {left:9px;right:9px;bottom:3px}
+  .zone-direction,.zone-estimate {display:none}
+  .zone-label {font-size:8px;padding:2px 4px}
   #panel {right:13px;bottom:13px;width:min(304px,calc(100% - 26px))}
   #panel[data-mode="seat"] {left:13px;right:13px;width:auto;max-width:none;bottom:12px}
   .actions button {padding:7px;font-size:11px}
@@ -2240,7 +2242,7 @@ function createArena() {
   detail(glass,0,.82,officialsZ+1.28,4.3,.72,.018);
   venueSign('Судьи',2.7,.36,0,1.02,officialsZ+.65,1);
   markZone('Судьи',0,1.30,officialsZ+.90,'rink');
-  markZone('← Атака · 1-й и 3-й периоды',0,.1,0,'rink');
+  markZone('← Атака · 1-й и 3-й периоды',0,.1,0,'direction');
   const screenTexture=canvasTexture(1024,480,(ctx,w,h)=>{
     const fade=ctx.createLinearGradient(0,0,w,h);
     fade.addColorStop(0,clubGreen);fade.addColorStop(1,'#0b2219');
@@ -2810,6 +2812,7 @@ function createArena() {
       lookRig.lookAt(desiredTarget);
       camera.quaternion.slerpQuaternions(fromRotation,lookRig.quaternion,turnProgress);
     }
+    camera.far=Math.max(270,position.length()+120);
     camera.updateProjectionMatrix();
     camera.position.copy(position);
     camera.updateMatrixWorld();
