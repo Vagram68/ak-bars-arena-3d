@@ -2879,6 +2879,13 @@ function createArena() {
     const targetExposure=currentMode==='overview' ? 1.42 : isSeatMode() ? 1.34 : 1.32;
     renderer.toneMappingExposure=THREE.MathUtils.lerp(fromExposure,targetExposure,
       THREE.MathUtils.smoothstep(progress,0,1));
+    const aerialMix=THREE.MathUtils.smoothstep(position.y,22,105);
+    ambient.intensity=THREE.MathUtils.lerp(.88,.58,aerialMix);
+    key.intensity=THREE.MathUtils.lerp(3.35,2.8,aerialMix);
+    for(const tier of sectionRows) {
+      tier.material[0].color.copy(riserFace.color).multiplyScalar(1-.18*aerialMix);
+      tier.material[1].color.copy(tread.color).multiplyScalar(1-.50*aerialMix);
+    }
     const sectorLightMoving=updateSectorLight(elapsed);
     const seatMoving=isSeatMode() && (pointer || time<idleAt);
     const moving=progress<1 || turning || Boolean(seatMoving) || hoverTimer!==undefined;
