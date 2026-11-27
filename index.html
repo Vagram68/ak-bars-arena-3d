@@ -40,8 +40,9 @@ h1 {font-size:16px;font-weight:670;letter-spacing:-.027em}
   min-height:390px;isolation:isolate;
 }
 .layout[data-mode="overview"] .scene {
-  background:radial-gradient(ellipse at 50% 51%,#263d42,#142129 55%,#080f16 88%);
+  background:radial-gradient(ellipse at 50% 48%,#617c80,#334c57 57%,#1b2c38 100%);
 }
+.layout[data-mode="overview"] .scene::after {box-shadow:inset 0 20px 48px #14212a33}
 .scene::after {
   position:absolute;inset:0;content:"";z-index:1;pointer-events:none;
   box-shadow:inset 0 32px 65px #080b10a0,inset 0 -50px 68px #080b10b0;
@@ -1058,7 +1059,7 @@ function createArenaPost(renderer) {
   return {
     resize(){
       renderer.getDrawingBufferSize(size);
-      const scale=Math.min(1,2048/size.x,1152/size.y);
+      const scale=Math.min(1,2560/size.x,1600/size.y);
       const width=Math.max(1,Math.round(size.x*scale)),height=Math.max(1,Math.round(size.y*scale));
       frame.setSize(width,height);
       contact.setSize(Math.max(1,Math.ceil(width/3)),Math.max(1,Math.ceil(height/3)));
@@ -1135,7 +1136,7 @@ const seatingPlan=[
 function createArena() {
   const stage = $('scene');
   const renderer = new THREE.WebGLRenderer({antialias:true,alpha:true});
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.55));
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.85));
   renderer.setClearColor(0x111c32,0);
   stage.prepend(renderer.domElement);
   const canvas = renderer.domElement;
@@ -1232,7 +1233,7 @@ function createArena() {
     return geometry;
   }
   const seatGeometry=moldedShell(8);
-  const midSeatGeometry=moldedShell(4), distantSeatGeometry=moldedShell(1);
+  const midSeatGeometry=moldedShell(4), distantSeatGeometry=moldedShell(2);
   const plastic=new THREE.MeshPhysicalMaterial({color:0xffffff,vertexColors:true,roughness:.46,
     clearcoat:.26,clearcoatRoughness:.37});
   const props=new THREE.Object3D();
@@ -2546,8 +2547,8 @@ function createArena() {
     const seatFov=Math.max(54,Math.min(76,88/camera.aspect));
     desiredFov=isSeatMode() ? THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(seatFov/2))/zoom)) : 46;
     if(currentMode==='overview') {
-      const distance=Math.max(135,179/camera.aspect);
-      desiredPosition.set(0,distance*.98,distance*.20);
+      const distance=Math.max(125,164/camera.aspect);
+      desiredPosition.set(0,distance*.92,distance*.39);
       desiredTarget.set(0,0,0);
       return;
     }
