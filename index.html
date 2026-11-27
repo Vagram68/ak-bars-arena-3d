@@ -52,8 +52,10 @@ h1 {font-size:16px;font-weight:670;letter-spacing:-.027em}
   border:0;border-radius:50%;background:transparent;color:#edf5ef;
   font-variant-numeric:tabular-nums;font-size:21px;font-weight:650;letter-spacing:-.055em;
   text-shadow:0 2px 5px #000,0 0 14px #06150de0;
-  box-shadow:none;transition:color .18s ease,background .18s ease;
+  box-shadow:none;opacity:0;pointer-events:none;
+  transition:opacity .18s ease,color .18s ease,background .18s ease;
 }
+.sector-pin.revealed,.sector-pin:focus-visible {opacity:1;pointer-events:auto}
 .sector-pin::after {
   content:"";position:absolute;left:13px;right:13px;bottom:6px;height:2px;
   background:#93dbb0;box-shadow:0 0 9px #69d99f8c;
@@ -64,6 +66,7 @@ h1 {font-size:16px;font-weight:670;letter-spacing:-.027em}
 }
 .sector-pin:hover::after,.sector-pin.active::after,.sector-pin:focus-visible::after {transform:scaleX(1)}
 .sector-pin.dim {opacity:.45}
+.scene-callout[data-kind="sector"] {display:none}
 .zone-label {
   position:absolute;z-index:1;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;
   padding:3px 7px;border:1px solid #b6c7ce52;border-radius:4px;background:#101e18ef;
@@ -2242,7 +2245,6 @@ function createArena() {
   detail(glass,0,.82,officialsZ+1.28,4.3,.72,.018);
   venueSign('Судьи',2.7,.36,0,1.02,officialsZ+.65,1);
   markZone('Судьи',0,1.30,officialsZ+.90,'rink');
-  markZone('← Атака · 1-й и 3-й периоды',0,.1,0,'direction');
   const screenTexture=canvasTexture(1024,480,(ctx,w,h)=>{
     const fade=ctx.createLinearGradient(0,0,w,h);
     fade.addColorStop(0,clubGreen);fade.addColorStop(1,'#0b2219');
@@ -2746,6 +2748,7 @@ function createArena() {
   let spotSector;
   function updateSectorHighlight() {
     const active=currentMode==='overview' ? hovered : undefined;
+    for(const {button} of pins) button.classList.toggle('revealed',button===buttons[(active?.number ?? 0)-1]);
     if(active && active!==spotSector) {
       const label=sectionPlans[active.number-1].label;
       const y=tierY(planDepth(label.x,label.y));
@@ -2931,6 +2934,10 @@ function createArena() {
     }
   }
   pins.forEach(({button},index)=>{
+    button.addEventListener('focus',()=>{
+      hovered=arena[index];
+      updateSectorHighlight();
+    });
     button.addEventListener('pointerenter',()=>{
       hovered=arena[index];
       hint(hovered);
@@ -2942,10 +2949,20 @@ function createArena() {
       updateSectorHighlight();
     });
   });
+  let touchPreview, touchInput=false;
   canvas.addEventListener('click',event=>{
     const item=pick(event);
     if(!item) return;
-    if(currentMode==='overview') chooseSector(item,true);
+    if(currentMode==='overview') {
+      if(touchInput && touchPreview!==item) {
+        touchPreview=item;
+        hovered=item;
+        updateSectorHighlight();
+        return;
+      }
+      touchPreview=undefined;
+      chooseSector(item,true);
+    }
     else if(currentMode==='section') chooseSeat(item);
   });
   canvas.addEventListener('pointerleave',()=>{
@@ -2958,6 +2975,7 @@ function createArena() {
     }
   });
   canvas.addEventListener('pointerdown',event=>{
+    touchInput=event.pointerType==='touch';
     if(!isSeatMode() || flight?.walk) return;
     pointer={id:event.pointerId,x:event.clientX,y:event.clientY};
     canvas.setPointerCapture(event.pointerId);
