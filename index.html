@@ -40,7 +40,7 @@ h1 {font-size:16px;font-weight:670;letter-spacing:-.027em}
   min-height:390px;isolation:isolate;
 }
 .layout[data-mode="overview"] .scene {
-  background:radial-gradient(ellipse at 50% 48%,#758883,#465f66 57%,#263e4a 100%);
+  background:radial-gradient(ellipse at 50% 44%,#25383e 0%,#111f29 48%,#070d16 82%,#050911 100%);
 }
 .layout[data-mode="overview"] .scene::after {box-shadow:inset 0 20px 48px #14212a33}
 .scene::after {
@@ -1166,6 +1166,14 @@ function createArena() {
   const bounce=new THREE.DirectionalLight(0xe9f4ff,.36);
   bounce.position.set(0,-10,3);
   scene.add(bounce);
+  // A broad overhead key and a cooler rim separate the miniature from its backdrop.
+  const aerialRim=new THREE.DirectionalLight(0xcbe4ff,0);
+  aerialRim.position.set(12,19,-34);
+  scene.add(aerialRim);
+  const aerialPool=new THREE.SpotLight(0xfff4de,0,140,.94,.82,2);
+  aerialPool.position.set(-9,48,5);
+  aerialPool.target.position.set(0,0,0);
+  scene.add(aerialPool,aerialPool.target);
   // Broad pools from the overhead LED banks fall on the faces of the stands.
   for(const side of [-1,1]) for(const x of [-24,0,24]) {
     const spot=new THREE.SpotLight(x===0?0xfff9ee:0xeef5ff,x===0?1250:1550,75,.56,.78,2);
@@ -2880,8 +2888,12 @@ function createArena() {
     renderer.toneMappingExposure=THREE.MathUtils.lerp(fromExposure,targetExposure,
       THREE.MathUtils.smoothstep(progress,0,1));
     const aerialMix=THREE.MathUtils.smoothstep(position.y,22,105);
-    ambient.intensity=THREE.MathUtils.lerp(.88,.58,aerialMix);
-    key.intensity=THREE.MathUtils.lerp(3.35,2.8,aerialMix);
+    ambient.intensity=THREE.MathUtils.lerp(.88,.20,aerialMix);
+    key.intensity=THREE.MathUtils.lerp(3.35,1.65,aerialMix);
+    fill.intensity=THREE.MathUtils.lerp(1.12,.48,aerialMix);
+    aerialRim.intensity=.85*aerialMix;
+    aerialPool.intensity=17500*aerialMix;
+    scene.environmentIntensity=THREE.MathUtils.lerp(.66,.20,aerialMix);
     for(const tier of sectionRows) {
       tier.material[0].color.copy(riserFace.color).multiplyScalar(1-.18*aerialMix);
       tier.material[1].color.copy(tread.color).multiplyScalar(1-.50*aerialMix);
@@ -2889,7 +2901,7 @@ function createArena() {
     const sectorLightMoving=updateSectorLight(elapsed);
     const seatMoving=isSeatMode() && (pointer || time<idleAt);
     const moving=progress<1 || turning || Boolean(seatMoving) || hoverTimer!==undefined;
-    if(dirtyShadow && !moving && section){
+    if(dirtyShadow && !moving){
       key.castShadow=true;
       renderer.shadowMap.needsUpdate=true;
       dirtyShadow=false;
@@ -3142,7 +3154,9 @@ function createArena() {
     zoomIn.disabled=false;
     canvas.setAttribute('aria-label',isSeatMode() ? 'Круговой 3D-обзор Татнефть Арены. Для поворота используйте стрелки.' : 'Трёхмерная модель хоккейной арены');
     if(useShadows) {
-      key.castShadow=Boolean(section && key.shadow.map);
+      key.castShadow=Boolean(key.shadow.map);
+      Object.assign(key.shadow.camera,section ? {left:-30,right:30,bottom:-27,top:31,far:87} : {left:-65,right:65,bottom:-54,top:54,far:160});
+      key.shadow.camera.updateProjectionMatrix();
       if(section && section!==shadowSection) {
         const [x,z]=boundary(section.viewAngle,7.9);
         key.target.position.set(x*.56,1,z*.56);
@@ -3154,8 +3168,9 @@ function createArena() {
       if(!section) {
         shadowSection=undefined;
         key.target.position.set(0,0,0);
-        key.position.set(-12,34,11);
+        key.position.set(-38,64,24);
         key.target.updateMatrixWorld();
+        dirtyShadow=true;
       }
     }
     canvas.style.cursor=isSeatMode()?'grab':'default';
